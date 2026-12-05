@@ -1,0 +1,710 @@
+---
+title: "Formula 1 Analysis - Driver vs Car"
+author: 
+  name: "Muhammad Ali"
+  affiliation: "CUNY School of Professional Studies"
+date: today
+date-format: long
+# abstract: ""
+format: 
+  revealjs:
+    #smaller: true
+    width: 1280
+    height: 720
+    margin: 0
+    center: false
+    transition: none
+    incremental: false
+    slide-number: true
+    code-fold: false
+    code-copy: true
+    code-line-numbers: true
+    code-overflow: wrap
+    theme: default
+    df-print: kable
+    include-in-header:
+      text: |
+        <style>
+        /* F1 VARIABLES */
+        :root {
+          --f1-red: #E10600;
+          --f1-red-hover: #B80500;
+          --f1-bg: #FAFAFA;
+          --f1-surface: #FFFFFF;
+          --f1-header-bg: #15151E;
+          --f1-header-text: #FFFFFF;
+          --f1-border: #D0D0D5;
+          --f1-text: #15151E;
+          --f1-muted: #5A5A66;
+        }
+
+           /* Slide background and base text */
+        .reveal-viewport { background-color: var(--f1-bg) !important; }
+        .reveal { color: var(--f1-text); font-size: 34px; }
+
+        /* Left-aligned content with room for the banner */
+        .reveal .slides section.slide:not(.title-slide) {
+          text-align: left;
+          padding: 130px 70px 0 70px;
+          box-sizing: border-box;
+        }
+
+        /* Full-width red banner title */
+        .reveal .slides section.slide:not(.title-slide) > h2 {
+          position: absolute;
+          top: 0;
+          left: 0;
+          width: 100%;
+          height: 95px;
+          margin: 0;
+          padding: 0 45px;
+          box-sizing: border-box;
+          display: flex;
+          align-items: center;
+          background-color: var(--f1-red);
+          color: #FFFFFF;
+          font-weight: 600;
+          font-size: 2em;
+          text-transform: none;
+          letter-spacing: 0.5px;
+        }
+
+        /* Bullets */
+        .reveal ul, .reveal ol { display: block; margin-left: 1em; }
+        .reveal ul li { margin-bottom: 0.25em; }
+        .reveal ul ul li { font-size: 0.95em; }
+
+        /* Title slide: dark background, all text white */
+        .reveal .title-slide { text-align: center; }
+        section#title-slide,
+        .reveal .slides section#title-slide {
+          background-color: var(--f1-header-bg) !important;
+        }
+        #title-slide,
+        #title-slide * {
+          color: #FFFFFF !important;
+        }
+        #title-slide .title {
+          font-weight: 800;
+          text-transform: uppercase;
+          border-bottom: 4px solid var(--f1-red);
+          display: inline-block;
+          padding-bottom: 8px;
+        }
+        #title-slide a {
+          color: #FFFFFF !important;
+          text-decoration: underline;
+        }
+
+        /* Links on content slides */
+        .reveal .slides section:not(#title-slide) a { color: var(--f1-red); }
+        .reveal .slides section:not(#title-slide) a:hover { color: var(--f1-red-hover); }
+
+        /* Inline code */
+        .reveal code {
+          background-color: var(--f1-surface);
+          color: var(--f1-text);
+          border: 1px solid var(--f1-border);
+          border-radius: 3px;
+          padding: 0 4px;
+        }
+
+        /* Slide number, bottom right */
+        .reveal .slide-number {
+          background: transparent;
+          color: var(--f1-muted);
+          font-size: 0.6em;
+          right: 30px;
+          bottom: 20px;
+        }
+        </style>
+    
+execute:
+  eval: true
+  echo: true
+  warning: false
+  message: false
+editor: visual
+bibliography: references.bib
+#suppress-bibliography: true
+csl: https://www.zotero.org/styles/modern-language-association
+---
+
+```{r libraries used}
+#| echo: false
+library(tidyverse)
+library(ggplot2)
+library(f1dataR)
+library(purrr)
+library(circlize)
+library(plotly)
+library(patchwork)
+library(cowplot)
+library(lme4)
+library(lmerTest)
+library(ggrepel)
+```
+
+```{r reading data}
+#| echo: false
+
+all_seasons_cleaned_final <- read.csv("https://raw.githubusercontent.com/HaiderrX/CUNY-SPS-MSDS/refs/heads/main/DATA607/Projects/Final_Project/data/clean/final_table.csv") %>%
+  select(-regulation_era_B, -engine_supplier_B) %>%
+  rename(regulation_era = regulation_era_A,
+         engine_supplier = engine_supplier_A)
+
+final_table <- read.csv("https://raw.githubusercontent.com/HaiderrX/CUNY-SPS-MSDS/refs/heads/main/DATA607/Projects/Final_Project/data/clean/penultimate_table.csv")
+```
+
+## Behind the Wheel or Under the Hood?
+
+::: {style="font-size: 1em;"}
+During the 2026 Mexico Grand Prix racing weekend, more specifically qualifying, Ferrari's Lewis Hamilton secured pole position while his teammate Charles Leclerc had qualified 3rd place, only a few milliseconds apart. Was that time difference driver skill, slight difference between the two cars, or mere coincidence?
+:::
+
+<!-- [![2026 F1 Mexico City Grand Prix - Qualifying Dashboard](images/clipboard-1624304035.png){fig-align="left" style="max-height: 480px; width: auto;"}](https://www.formula1.com/en/results/2026/races/1298/mexico/qualifying) -->
+
+[![2026 F1 Mexico City Grand Prix - Qualifying Dashboard (Zoomed In)](images/clipboard-2332929008.png){fig-align="left" style="max-height: 480px; width: auto;"}](https://www.formula1.com/en/results/2026/races/1298/mexico/qualifying)
+
+## Research Question
+
+::: {style="font-size: 0.85em;"}
+To what extent does car performance dictate the variance in driver championship points during Formula 1's turbo-hybrid era (2014–present)?
+:::
+
+### Data Source
+
+::: {style="font-size: 0.85em;"}
+-   [Jolpica API](https://github.com/jolpica/jolpica-f1) [@jolpica2023]
+-   [`f1dataR`](https://github.com/SCasanova/f1dataR) (SDK from Jolpica API)
+-   `engines.csv` - a table full of the constructors and who supplied their engine for each racing season.
+-   `eras.csv` - regulation era for the racing seasons.
+:::
+
+### Data Limitation During Data Cleaning
+
+::: {style="font-size: 0.85em;"}
+-   Race status: Grouped into mechanical, incident, or finished (specific failure reasons omitted)
+-   Season cutoff: Completed rounds are included; remaining races in current season will not.
+:::
+
+## Data Overview
+
+### Dataset Build
+
+::: {style="font-size: 0.70em;"}
+-   Seasons and rounds from 2014 - 2026 needed
+-   Identifiers: Constructors and driver information
+-   Race information such as laps, grid, position, points
+-   Qualifying race information
+-   Joining `eras` and `engines` csv files
+:::
+
+### Data & Methodology:
+
+::: {style="font-size: 0.70em;"}
+-   Binomial Test: Tests if drivers are evenly matched against random chance
+-   Mixed Modeling: Separates driver skill from car performance to rank drivers fairly
+-   Team Switch Analysis: Examine if a driver's skill carries over when they switch team
+:::
+
+## Dataset
+
+::: {style="font-size: 0.45em;"}
+```{r inspect data}
+#| echo: false
+head(all_seasons_cleaned_final)
+glimpse(all_seasons_cleaned_final)
+```
+:::
+
+## Binomial Test: Setup
+
+::: {style="font-size: 0.65em;"}
+-   There are cases of reserved drivers in a season which can affect the result, so the cutoff rule will be 16 to 24 races.
+-   With the binomial test, we will test if the drivers are evenly matched. This will not include anything about the car itself, just the drivers.
+-   Simulate 10,000 races with 16 races
+:::
+
+::: {style="font-size: 0.65em;"}
+```{r binom test}
+#| echo: false
+eligible_pairings <- all_seasons_cleaned_final %>%
+  filter(!is.na(A_beat_B)) %>%
+  count(season, constructor_id, driver_id_A, driver_id_B, 
+        name = "n_races_all") %>%
+  filter(n_races_all >= 16, n_races_all <= 24)
+
+status_filtered_rows <- all_seasons_cleaned_final %>%
+  filter(
+    !is.na(A_beat_B),
+    status_A %in% c("finished", "incident"),
+    status_B %in% c("finished", "incident")
+  )
+
+pairing_seasons_final <- status_filtered_rows %>%
+  group_by(season, constructor_id, driver_id_A, driver_id_B) %>%
+  summarise(
+    n_races_used = n(),
+    wins_A = sum(A_beat_B),
+    wins_B = n_races_used - wins_A,
+    win_share_A = wins_A / n_races_used,
+    winner_share = pmax(win_share_A, 1 - win_share_A),
+    .groups = "drop"
+  ) %>%
+  inner_join(
+    eligible_pairings,
+    by = c("season", "constructor_id", "driver_id_A", "driver_id_B")
+  )
+
+head(pairing_seasons_final)
+```
+:::
+
+## Binomial Test: Results
+
+```{r simulation and observed - binom test}
+#| include: false
+set.seed(42) # for reproducibility
+
+# 16 races, 10,000 seasons simulation
+sim_wins  <- rbinom(n = 10000, size = 16, prob = 0.5)
+cat("Simulated Mean:", mean(pmax(sim_wins, 16 - sim_wins) / 16), "\n")
+
+# Binomial Testing on all pairings
+n_sims <- 10000
+n_pairings <- pairing_seasons_final$n_races_used
+
+n_mean_winner_shares <- replicate(n_sims, {
+  wins <- rbinom(nrow(pairing_seasons_final), n_pairings, 0.5)
+  winner_share <- pmax(wins, n_pairings - wins) / n_pairings
+  mean(winner_share)
+})
+
+obs_mean_winner_share <- mean(pairing_seasons_final$winner_share)
+
+# Printing Results
+cat("Observed Winner Share Mean:", obs_mean_winner_share, "\n")
+cat("Empirical p-value (null >= observed):", mean(n_mean_winner_shares >= obs_mean_winner_share), "\n")
+cat("Simulated 5 Number Summary: \n")
+print(summary(n_mean_winner_shares))
+cat("p-value:", 1/n_sims)
+
+null_df <- tibble(sim_mean = n_mean_winner_shares)
+```
+
+:::::: columns
+:::: {.column width="38%"}
+::: {style="font-size: 0.60em;"}
+-   **16-Race Simulated Mean:** `r round(mean(pmax(sim_wins, 16 - sim_wins) / 16), 4)`
+-   **Observed Winner Share Mean:** `r round(obs_mean_winner_share, 4)`
+-   **Simulated 5-Number Summary:** `r paste(round(fivenum(n_mean_winner_shares), 4), collapse = " | ")`
+-   **Empirical *p*-value:** `r mean(n_mean_winner_shares >= obs_mean_winner_share)` (\< `r 1/n_sims`)
+:::
+::::
+
+::: {.column width="60%"}
+```{r histogram plot}
+#| echo: false
+#| fig-width: 7.5
+#| fig-height: 4.5
+ggplot(null_df, aes(x = sim_mean)) +
+  geom_histogram(bins = 40, fill = "darkorchid3", color = "white", alpha = 0.85) +
+  geom_vline(
+    xintercept = obs_mean_winner_share,
+    color = "#E45756",
+    linewidth = 1.1,
+    linetype = "dashed"
+  ) +
+  annotate(
+    "text",
+    x = obs_mean_winner_share - 0.003,
+    y = Inf,
+    label = sprintf("Observed Mean = %.3f", obs_mean_winner_share),
+    hjust = 1,
+    vjust = 1.5,
+    color = "#E45756",
+    size = 3.8
+  ) +
+  scale_x_continuous(limits = c(0.57, 0.69), breaks = seq(0.58, 0.68, by = 0.02)) +
+  labs(
+    title = "Observed Teammate Winner Share vs. 10,000 Coin-Flip Simulations",
+    subtitle = "Each simulated run mirrors the exact usable races of all 122 F1 teammate-seasons",
+    x = "Mean Winner Share Across Pairings",
+    y = "Simulated Runs"
+  ) +
+  theme_minimal(base_size = 12)
+```
+:::
+::::::
+
+## Mixed Model: Setup & Limitations {.smaller}
+
+::::: columns
+::: {.column width="55%"}
+### Formula
+
+``` r
+lmer(points ~ 1 + (1 | driver_id) + (1 | constructor_season))
+```
+
+-   `points ~ 1`: Our dependent variable that we want to explain, points per race
+-   `1`: The fixed intercept because there are no other fixed predictors
+-   `(1 | driver_id)`: This allows every driver to have a personal adjustment above or below the fixed intercept, and will track each driver performance regardless if they swapped teams.
+-   `(1 | constructor_season)`: Models based on the constructor by season for the car itself.
+:::
+
+::: {.column width="45%"}
+### Limitations
+
+-   `constructor_season` is a team season effect which includes car and also team season strategy.
+-   It does not capture a driver improving or declining
+-   Does not separate a top driver from a top car
+:::
+:::::
+
+## Mixed Model: Variance Results {.smaller}
+
+```{r mixed model setup}
+#| echo: false
+#| include: false
+model_data <- final_table %>%
+  mutate(across(
+    c(points),
+    ~ ifelse(season == 2014 & round == 19, round(./2), .)
+  )) %>%
+  mutate(constructor_season = paste(constructor_id, season, sep="_"))
+
+model_data %>%
+  filter(season == 2014, round == 19) %>%
+  select(season, round, driver_id, points)
+```
+
+:::::: columns
+:::: {.column width="52%"}
+::: {style="font-size: 1em;"}
+```{r mixed model}
+#| echo: false
+first_model <- lmer(points ~ 1 + (1 | driver_id) + (1 | constructor_season), data = model_data)
+summary(first_model)
+```
+:::
+::::
+
+::: {.column width="48%"}
+### Variance Breakdown
+
+-   `constructor_season`: 45.1% of variation (4.5 pts/race); The car and team setup drive nearly half of a driver's points.
+-   `driver_id`: 6.7% of variation (1.7 pts/race);  Individual skill still plays a meaningful, consistent role.
+-   `Residual`: 48.2% of variation (4.7 pts/race); DNFs, incidents, and the top-10 points cutoff create massive weekend swings.
+:::
+::::::
+
+## Mixed Model: Ranking Driver
+
+```{r plot ranking driver mixed model}
+#| echo: false
+#| include: false
+
+re <- ranef(first_model, condVar = TRUE)
+driver_re <- re$driver_id
+
+driver_effects <- data.frame(
+  driver_id = rownames(driver_re),
+  estimate  = driver_re[, "(Intercept)"],
+  se        = sqrt(as.vector(attr(driver_re, "postVar")))
+) %>%
+  mutate(
+    driver_full_name = case_match(
+      driver_id,
+      "max_verstappen"  ~ "Max Verstappen",
+      "hamilton"        ~ "Lewis Hamilton",
+      "leclerc"         ~ "Charles Leclerc",
+      "norris"          ~ "Lando Norris",
+      "piastri"         ~ "Oscar Piastri",
+      "sainz"           ~ "Carlos Sainz",
+      "russell"         ~ "George Russell",
+      "alonso"          ~ "Fernando Alonso",
+      "stroll"          ~ "Lance Stroll",
+      "gasly"           ~ "Pierre Gasly",
+      "ocon"            ~ "Esteban Ocon",
+      "albon"           ~ "Alexander Albon",
+      "tsunoda"         ~ "Yuki Tsunoda",
+      "hulkenberg"      ~ "Nico Hülkenberg",
+      "bottas"          ~ "Valtteri Bottas",
+      "zhou"            ~ "Guanyu Zhou",
+      "kevin_magnussen" ~ "Kevin Magnussen",
+      "magnussen"       ~ "Kevin Magnussen",
+      "perez"           ~ "Sergio Pérez",
+      "ricciardo"       ~ "Daniel Ricciardo",
+      "lawson"          ~ "Liam Lawson",
+      "colapinto"       ~ "Franco Colapinto",
+      "bearman"         ~ "Oliver Bearman",
+      "antonelli"       ~ "Kimi Antonelli",
+      "doohan"          ~ "Jack Doohan",
+      "bortoleto"       ~ "Gabriel Bortoleto",
+      "hadjar"          ~ "Isack Hadjar",
+      "sargeant"        ~ "Logan Sargeant",
+      "de_vries"        ~ "Nyck de Vries",
+      "vettel"          ~ "Sebastian Vettel",
+      "raikkonen"       ~ "Kimi Räikkönen",
+      "schumacher"      ~ "Mick Schumacher",
+      "mick_schumacher" ~ "Mick Schumacher",
+      "mazepin"         ~ "Nikita Mazepin",
+      "latifi"          ~ "Nicholas Latifi",
+      "giovinazzi"      ~ "Antonio Giovinazzi",
+      "grosjean"        ~ "Romain Grosjean",
+      "kvyat"           ~ "Daniil Kvyat",
+      "kubica"          ~ "Robert Kubica",
+      "rosberg"         ~ "Nico Rosberg",
+      "massa"           ~ "Felipe Massa",
+      "button"          ~ "Jenson Button",
+      "webber"          ~ "Mark Webber",
+      .default = str_to_title(str_replace_all(driver_id, "_", " "))
+    )
+  ) %>%
+  arrange(estimate) %>%
+  mutate(
+    rank             = row_number(),
+    lower            = estimate - 1.96 * se,
+    upper            = estimate + 1.96 * se,
+    label            = ifelse(rank <= 10 | rank > n() - 10, driver_full_name, ""),
+    driver_full_name = factor(driver_full_name, levels = driver_full_name)
+  )
+
+driver_effects %>%
+  select(rank, driver_full_name, estimate, se, lower, upper)
+```
+
+:::: {.columns}
+::: {.column width="63%"}
+```{r plot for driver effects}
+#| echo: false
+#| fig-height: 6.5
+#| fig-width: 7.5
+  
+ggplot(driver_effects, aes(x = estimate, y = driver_full_name)) +
+  geom_vline(xintercept = 0, linetype = "dashed", color = "gray50") +
+  geom_errorbarh(aes(xmin = lower, xmax = upper), height = 0, color = "gray65") +
+  geom_point(aes(color = estimate > 0), size = 2.2) +
+  scale_color_manual(
+    values = c("FALSE" = "firebrick3", "TRUE" = "seagreen3"),
+    labels = c("Below Average (< 0)", "Above Average (> 0)"),
+    name = NULL
+  ) +
+  labs(
+    title = "Estimated Driver Effects on Race Points (All 64 Drivers)",
+    subtitle = "Points above/below average given the same car (with 95% intervals)",
+    x = "Estimated Points Effect vs. Average Driver",
+    y = NULL
+  ) +
+  theme_minimal() +
+  theme(
+    axis.text.y = element_text(size = 8.5),
+    panel.grid.major.y = element_line(color = "gray92", linewidth = 0.3),
+    legend.position = "top"
+  )
+```
+:::
+::: {.column width="35%"}
+::: {style="font-size: 0.72em; line-height: 1.35;"}
+- Orders all 64 drivers from lowest (1) to highest (64) based on points added or lost compared to an average driver in the exact same car.
+
+- Avoid direct 1-to-1 comparisons, drivers with only a few races or a single season have much wider uncertainty than racers with 4+ seasons.
+:::
+:::
+::::
+
+## Team Switch Analysis
+
+```{r creating pairs}
+#| echo: false
+#| include: false
+
+# creating lineage
+model_data <- model_data %>%
+  mutate(
+    team_lineage = case_match(
+      constructor_id,
+      c("alfa", "sauber", "kick_sauber", "audi") ~ "sauber_lineage",
+      c("toro_rosso", "alphatauri", "rb")        ~ "faenza_rb_lineage",
+      c("force_india", "racing_point", "aston_martin") ~ "silverstone_lineage",
+      c("lotus_f1", "renault", "alpine")         ~ "enstone_lineage",
+      c("marussia", "manor")                     ~ "manor_lineage",
+      .default = constructor_id
+    )
+  )
+
+pairs_lineage <- all_seasons_cleaned_final %>%
+  mutate(
+    team_lineage = case_match(
+      constructor_id,
+      c("alfa", "sauber", "kick_sauber", "audi") ~ "sauber_lineage",
+      c("toro_rosso", "alphatauri", "rb") ~ "faenza_rb_lineage",
+      c("force_india", "racing_point", "aston_martin") ~ "silverstone_lineage",
+      c("lotus_f1", "renault", "alpine") ~ "enstone_lineage",
+      c("marussia", "manor") ~ "manor_lineage",
+      .default = constructor_id
+    )
+  )
+
+# separating two drivers, driver A is the first half, driver B is the second half
+focal_long <- bind_rows(
+  pairs_lineage %>%
+    transmute(
+      season, round, team_lineage,
+      focal_driver = driver_id_A,
+      focal_points = points_A,
+      teammate_points = points_B
+    ),
+  pairs_lineage %>%
+    transmute(
+      season, round, team_lineage,
+      focal_driver = driver_id_B,
+      focal_points = points_B,
+      teammate_points = points_A
+    )
+)
+
+# per team summary table for the switchers
+stint_gaps <- focal_long %>%
+  group_by(focal_driver, team_lineage) %>%
+  summarise(
+    races = n(),
+    first_year = min(season),
+    mean_gap = mean(focal_points - teammate_points, na.rm = TRUE),
+    .groups = "drop"
+  ) %>%
+  filter(races >= 15) %>%
+  group_by(focal_driver) %>%
+  filter(n() >= 2) %>%
+  arrange(focal_driver, first_year) %>%
+  mutate(stint_order = row_number()) %>%
+  ungroup()
+
+# Compares first team to the latest
+stint_compare <- stint_gaps %>%
+  group_by(focal_driver) %>%
+  summarise(
+    early_team = first(team_lineage),
+    early_races = first(races),
+    early_gap = first(mean_gap),
+    late_team = last(team_lineage),
+    late_races = last(races),
+    late_gap = last(mean_gap),
+    same_sign = sign(early_gap) == sign(late_gap),
+    .groups = "drop"
+  )
+
+name_lookup <- driver_effects %>%
+  distinct(driver_id, driver_full_name)
+
+stint_compare <- stint_compare %>%
+  left_join(name_lookup, by = c("focal_driver" = "driver_id"))
+
+stint_compare %>%
+  summarise(
+    total_switchers = n(),
+    same_sign_count = sum(same_sign),
+    pct_same_sign   = round(100 * mean(same_sign), 1)
+  )
+```
+
+```{r plot - team swap compare}
+#| fig-width: 15
+#| fig-height: 7
+#| echo: false
+
+stint_compare <- stint_compare %>%
+  mutate(short_name = sub("^.* ", "", driver_full_name))
+
+p_full <- ggplot(stint_compare, aes(x = early_gap, y = late_gap)) +
+  geom_hline(yintercept = 0, linetype = "dashed", color = "gray60") +
+  geom_vline(xintercept = 0, linetype = "dashed", color = "gray60") +
+  geom_point(aes(color = same_sign), size = 2.8) +
+  geom_text_repel(
+    aes(label = ifelse(abs(early_gap) > 2.2 | abs(late_gap) > 2.2, short_name, "")),
+    size = 3.2,
+    box.padding = 0.4,
+    min.segment.length = 0,
+    max.overlaps = Inf
+  ) +
+  scale_color_manual(values = c("FALSE" = "firebrick3", "TRUE" = "seagreen3"), guide = "none") +
+  labs(title = "All Switchers (Full Range)", x = "Early Stint Gap", y = "Late Stint Gap") +
+  theme_minimal()
+
+p_zoom <- ggplot(stint_compare, aes(x = early_gap, y = late_gap)) +
+  geom_hline(yintercept = 0, linetype = "dashed", color = "gray60") +
+  geom_vline(xintercept = 0, linetype = "dashed", color = "gray60") +
+  geom_point(aes(color = same_sign), size = 2.8) +
+  geom_text_repel(
+    aes(label = short_name),
+    size = 3,
+    box.padding = 0.5,
+    force = 3,
+    min.segment.length = 0,
+    max.overlaps = Inf
+  ) +
+  coord_cartesian(xlim = c(-2.2, 2.2), ylim = c(-2.2, 2.2)) +
+  scale_color_manual(
+    values = c("FALSE" = "firebrick3", "TRUE" = "seagreen3"),
+    labels = c("Flipped Sign", "Same Sign"),
+    name = NULL
+  ) +
+  labs(title = "Zoomed Center (-2.2 to +2.2 pts)", x = "Early Stint Gap", y = NULL) +
+  theme_minimal() +
+  theme(legend.position = "top")
+
+p_full + p_zoom
+```
+
+## Conclusion
+
+-   6.7% deviation from random chance due to mechanical reliability, strategy calls, or weather
+
+-   Mixed modeling shows the constructor-season car drives most outcome variation, though driver skill remains statistically meaningful (21 of 64 rank above average; Max Verstappen ranks #1).
+
+-   Across 24 drivers, wide confidence intervals and shifting teammate benchmarks prevent proving points margins transfer cleanly across teams.
+
+## References
+
+::: {style="font-size: 0.60em;"}
+-   jolpica. “GitHub - Jolpica/Jolpica-F1.” *GitHub*, 2023, <https://github.com/jolpica/jolpica-f1>. Accessed 6 Nov. 2026.
+
+-   “A Brief History of F1® - F1® Arcade.” *F1® Arcade*, 2025, <https://f1arcade.com/uk/blog/news/a-brief-history-of-f1>. Accessed 6 Nov. 2026.
+
+-   Suvarna, Raunak. “Fueling Innovation: How Formula 1 Technology Impacts Everyday Cars.” *Medium*, 9 Aug. 2023, [https://medium.com/\@raunaksuvarna/fueling-innovation-how-formula-1-technology-impacts-everyday-cars-145d96239ad4](https://medium.com/@raunaksuvarna/fueling-innovation-how-formula-1-technology-impacts-everyday-cars-145d96239ad4). Accessed 6 Nov. 2026.
+
+-   RACWA. “How Formula 1 Has Influenced the Cars We Drive \| RAC WA.” *RAC WA - For a Better WA*, 7 Oct. 2024, <https://rac.com.au/horizons/drive/f1-tech-and-road-cars>. Accessed 6 Nov. 2026.
+
+-   “F1 - the Official Home of Formula 1® Racing.” *Formula 1® - The Official F1® Website*, [www.formula1.com/en/results/2026/races/1298/mexico/qualifying](www.formula1.com/en/results/2026/races/1298/mexico/qualifying). Accessed 6 Nov. 2026.
+
+-   F1. “The Key Regulation Changes in F1 History – and the Teams That Nailed Them.” *F1*, Formula 1, 24 Jan. 2026, <https://www.formula1.com/en/latest/article/the-key-regulation-changes-in-f1-history-and-the-teams-that-nailed-them.2iq8c5E6S1HOffT5PBLl6i>. Accessed 9 Nov. 2026.
+
+-   Wikipedia Contributors. “History of Formula One Regulations.” *Wikipedia*, Wikimedia Foundation, 30 Sept. 2019, <https://en.wikipedia.org/wiki/History_of_Formula_One_regulations>. Accessed 9 Nov. 2026.
+
+-   Kisby, Cambridge. “From Turbo Bans to the Return of Ground Effect: F1’s Technical Regulation Timeline.” *Motor Sport Magazine*, 6 June 2024, <https://www.motorsportmagazine.com/articles/single-seaters/f1/from-turbo-bans-to-the-return-of-ground-effect-f1s-technical-regulation-timeline/>. Accessed 9 Nov. 2026.
+
+-   STATS F1. “Models in 2014 • STATS F1.” *Statsf1.Com*, <https://www.statsf1.com/en/2014/modeles.aspx>. Accessed 9 Nov. 2026.
+
+-   Sports, Sky. “Red Bull Driver Isack Hadjar to Miss Dutch Grand Prix With Wrist Injury as Liam Lawson Confirmed as Replacement.” *Sky Sports*, 19 Aug. 2026, <https://www.skysports.com/f1/news/13574588/red-bull-driver-isack-hadjar-set-to-miss-dutch-grand-prix-with-wrist-injury-while-liam-lawson-could-make-a-return>. Accessed 23 Nov. 2026.
+
+-   Fédération Internationale de l’Automobile. *2026 Formula 1 Regulations - Section B \[Sporting\]*. Issue 09, Sporting Regulations, Issue 09, 1 Oct. 2026, <https://www.google.com/goto?url=CAESrgEBxCJF1zrzeeNZ-FkEixdoopAzcijpI8P4Fh8y5x3GbfHJXVSWmzP7wuqgFnds30UuRNxN-jbxT5Q9JlZilvbDw2g8Z9521P_r-4DTJn6wjBrhYQrZaJm3AZQ4-LYqhDFv1tcziB8j_yl1LwhwauL-jSzgn6FkrFn661MOlkWWThcWJ1ETuGdx73vF-iS8sZ06OWrTJrUk1CD-et9-S-_Sa8xsAd3CBYHBYTAmymo>. Accessed 23 Nov. 2026.
+
+-   F1. “Swap Shop – Drivers Who Switched Teams Mid-Season \| Formula 1®.” *F1*, Formula 1, 13 Aug. 2019, <https://www.formula1.com/en/latest/article/swap-shop-drivers-who-switched-teams-mid-season.8P6knvtOApa0nhSjaGESv>. Accessed 25 Nov. 2026.
+
+-   “List of World Constructors’ Champions.” *Formula 1 Wiki*, 2023, <https://f1.fandom.com/wiki/List_of_World_Constructors%27_Champions>. Accessed 25 Nov. 2026.
+
+-   RaceMate. “The Rise and Fall of Fastest Lap Points in F1.” *RaceMate*, 17 Aug. 2025, <https://racemate.io/blog/f1-fastest-lap-points-history/>. Accessed 26 Nov. 2026.
+
+-   “How the F1 Points System Works: Races, Sprints and Ties.” *Keith Prowse Travel*, 3 Sept. 2026, <https://www.keithprowsetravel.com/blog/point-system-for-formula-1/>. Accessed 26 Nov. 2026.
+
+-   Benson, Andrew. “Formula 1 Double Points Scrapped for Next Season.” *BBC Sport*, 27 Nov. 2014, <https://www.bbc.com/sport/formula1/30238076>. Accessed 26 Nov. 2026.
+
+-   F1. “The Family Tree of Formula 1’S 11 Teams and How They Came to Be.” *F1*, Formula 1, Mar. 2026, <https://www.formula1.com/en/latest/article/the-family-tree-f1-11-teams-and-how-they-came-to-be.2QBA1PPMf0bC8mp2xxqZeq>. Accessed 27 Nov. 2026.
+
+-   F1 - the Official Home of Formula 1® Racing.” *Formula 1® - The Official F1® Website*, 2025, <https://www.formula1.com/en/results/2025/drivers>. Accessed 2 Dec. 2026.
+:::
+
+::: {#refs style="display: none;"}
+:::
