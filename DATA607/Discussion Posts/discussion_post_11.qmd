@@ -1,0 +1,100 @@
+---
+title: "Analyzing New York Times Recommendation System"
+author: 
+  - name: "Muhammad Ali"
+    affiliation: "CUNY School of Professional Studies"
+date: today
+date-format: long
+# abstract: ""
+format:
+  html:
+    theme: lumen
+    # materia, lumen, cosmo, default
+    toc: true
+    toc-location: left
+    toc-depth: 200
+    toc-expand: true
+    code-fold: true
+    code-copy: true
+    smooth-scroll: true
+    code-summary: "Show code"
+    df-print: kable
+execute:
+  eval: true
+  echo: true
+  warning: false
+  message: false
+editor: visual
+---
+
+## Introduction
+
+The New York Times, NYT, is a New York City based newspaper and one of the most prominent journalistic institutions across the United States. The NYT publishes a multitude of articles and blogs daily of various topics for people to read.
+
+## Scenario Design Analysis
+
+### New York Times Perspective
+
+![Scenario Design: Business Perspective Diagram](images/clipboard-786060664.png)
+
+### Reader's Perspective
+
+![Scenario Design: Customer Perspective Diagram](images/clipboard-3596422259.png)
+
+## Reverse Engineering
+
+### Interface
+
+For the New York Times the website and the app interface are different, and have been redesigned (Nieman Lab). The website has a visual aesthetic of a newspaper with various of options and specific options. The app has a navigation bar has a simplistic view of options to pick as opposed to the website.
+
+However for this analysis, we will be focusing on the app.
+
+![New York Times Website Interface](images/clipboard-605622869.png)
+
+![New York Times App](images/clipboard-3792262012.png)
+
+In the app's "You" section it is tab that track one's history, saved readings, videos, anything that a user has searched, and the settings. (New York Times Help Center).
+
+### Inputs
+
+The "You" tab is the the fundamental part of the app as it can help personalize a reader's content viewing based on viewed articles, who they follow, what they have saved, and personalized location services, if consented (“Personalization”).
+
+Additionally, it is also mentioned that the recommendation system uses algorithms to help personalize one's experience, whether it is similar topics or experimenting new topics (“Personalization”).
+
+### Algorithm
+
+#### Content-based Filtering
+
+The first recommendation engine which used keyword tags and 30 day reading history to make recommendations. (Spangher).
+
+However this meant that certain tags had different weights on them and can outweigh a tag that the reader may have been more interested in than a previous tag.
+
+#### Collaborative Filtering
+
+To combat the issue of content-based filtering, this algorithm introduced a way to recommend people based on peers that have similar interests. What this meant is that "If one reader’s preferences are very similar to another reader’s, articles that the first reader reads might interest the second, and vice versa." (Spangher).
+
+However it doesn't explore newly created articles that are relevant to that group which creates a problem and a need for a new algorithm.
+
+#### Current Approach
+
+With a new approach of a hybrid-filter system, the algorithm bases recommendations based on content of the article and who is reading the article. (Asrar). Using LDA, Latent Dirichlet Allocation, it can categorize topics that an article contain.
+
+However the catch for this is that some articles will repeat words and they may outweigh the percentages, which is where collaborative fitting comes in which will adjust the percentages based on those.
+
+## Recommendations for Improvement
+
+-   A way to control to see less of something.
+
+-   The biggest news will be the first thing to see.
+
+-   Metrics beyond how many views something has.
+
+-   If a reader is expanding their reading taste, they need a way to know why they should read a genre that is different than their norm.
+
+## References
+
+-   Spangher, Alexander. “Alexander Spangher - Open Blog - the New York Times.” *Nytimes.Com*, 11 Aug. 2015, <https://archive.nytimes.com/open.blogs.nytimes.com/author/alexander-spangher/>. Accessed 5 Dec. 2026.
+-   “The New York Times Redesigns Its App to Highlight a Universe Beyond Just News.” *Nieman Lab*, 2024, <https://www.niemanlab.org/2024/10/the-new-york-times-redesigns-its-app-to-highlight-a-universe-beyond-just-news/>. Accessed 5 Dec. 2026.
+-   The New York Times. “Learn How to Use the New York Times News App on Your iOS Device.” *The New York Times Help Center*, <https://help.nytimes.com/115003859548-The-New-York-Times-News-App/360007626393-iOS-News-App>. Accessed 5 Dec. 2026.
+-   “Personalization.” *The New York Times Help Center*, 2023, <https://help.nytimes.com/360003965994-Personalization>. Accessed 5 Dec. 2026.
+-   Asrar, Shakeeb. “A Quick Look at Recommendation Engines and How the New York Times Makes Recommendations.” *Northwestern University Knight Lab*, <https://knightlab.northwestern.edu/2016/03/28/a-quick-look-at-recommendation-engines-and-how-the-new-york-times-makes-recommendations/.> Accessed 5 Dec. 2026.
