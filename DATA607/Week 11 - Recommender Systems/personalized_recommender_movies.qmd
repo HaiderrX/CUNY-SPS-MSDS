@@ -1,0 +1,344 @@
+---
+title: "Movie Survey Recommender System"
+author: 
+  - name: "Muhammad Ali"
+    affiliation: "CUNY School of Professional Studies"
+date: today
+date-format: long
+# abstract: ""
+format:
+  html:
+    theme: lumen
+    # materia, lumen, cosmo, default
+    toc: true
+    toc-location: left
+    toc-depth: 200
+    toc-expand: true
+    code-fold: true
+    code-copy: true
+    smooth-scroll: true
+    code-summary: "Show code"
+    df-print: kable
+execute:
+  eval: true
+  echo: true
+  warning: false
+  message: false
+editor: visual
+---
+
+## Approach
+
+### Background Information
+
+We are using a survey of users rating 6 movies and to build a recommendation system that predicts a top 5 movie that users have not seen that they will most likely enjoy.
+
+For this, I will be building two models to compare the results of both as this is a small dataset and I am curious about the limitations and differences both models will encounter.
+
+### Terminology
+
+-   [**Recommendation System:**]{.underline} A tool that predicts what a user will most likely enjoy
+
+-   [**Model:**]{.underline} A pattern built from data that can make predictions or decisions on unseen inputs.
+
+-   [**`UBCF`**]{.underline}: User-Based Collaborative Filtering, groups users with similar tastes then recommends unseen items that similar users have rated highly.
+
+-   [**`POPULAR`**]{.underline}: Recommends items that are widely rated overall
+
+-   **Accuracy:** Overall percentage of all correct predictions
+
+-   **Precision:** Of all the predicted positives, how many of those were positve?
+
+-   **Recall (or Sensitivity):** Of all actual positives, how many did the model correctly identified?
+
+-   **Specificity:** Of all actual negatives, how many did the model correctly identified?
+
+### Recommendation Systems
+
+### The Plan
+
+-   Clean the data
+
+-   Build the first `UBCF` recommendation system
+
+-   Build the `POPULAR` recommendation system
+
+-   Compare both to see which one is better
+
+## Codebase
+
+### Import & Install Libraries
+
+```{r install libaries}
+#install.packages(c("tidyverse", "janitor", "recommenderlab"))
+```
+
+```{r import libraries}
+library(tidyverse)
+library(janitor)
+library(recommenderlab)
+```
+
+### Raw Data Read in
+
+```{r raw data read}
+#| echo: false
+raw_data <- read.csv("https://raw.githubusercontent.com/HaiderrX/CUNY-SPS-MSDS/refs/heads/main/DATA607/Week%202%20-%20R%20and%20SQL/2A%20-%20SQL%20and%20R%20Movie%20Ratings/movies_responses_survey.csv") %>%
+  select(-Timestamp)
+
+head(raw_data)
+```
+
+### Data Cleaning
+
+#### Column Cleaning
+
+```{r column fixing}
+# an easier way to handle column names
+col_clean <- janitor::clean_names(raw_data)
+
+head(col_clean)
+```
+
+#### Column Type Change
+
+```{r column type change}
+df_type_clean <- col_clean %>%
+  mutate(spider_man_brand_new_day = as.integer(`spider_man_brand_new_day`)) %>%
+  mutate(the_odyssey = as.integer(`the_odyssey`)) %>%
+  mutate(coyote_vs_acme = as.integer(`coyote_vs_acme`)) %>%
+  mutate(the_whisper_man = as.integer(`the_whisper_man`)) %>%
+  mutate(toy_story_5 = as.integer(`toy_story_5`)) %>%
+  mutate(project_hail_mary = as.integer(`project_hail_mary`))
+
+almost_clean <- df_type_clean %>%
+  mutate(user_id = row_number()) # creates a replacement for timestamp
+
+head(almost_clean)
+```
+
+#### Final DataFrame Clean
+
+```{r cleaned df}
+movies_df_clean <- almost_clean |>
+  select(user_id,
+         spider_man_brand_new_day,
+         the_odyssey,
+         coyote_vs_acme,
+         the_whisper_man,
+         toy_story_5,
+         project_hail_mary)
+
+movies_df_clean$user_id <- as.character(movies_df_clean$user_id)
+
+head(movies_df_clean)
+```
+
+### Building the Recommendation System (`UBCF`)
+
+First we need to convert the data frame into a matrix in order to proceed
+
+#### Converting DataFrame to Matrix
+
+```{r creating the matrix}
+# saving the user number, so we can get rid of it when we make our matrix
+rownames(movies_df_clean) <- movies_df_clean$user_id 
+
+# Ensures it does not factor into the matrix
+movies_df_clean$user_id <- NULL 
+
+# Convert to Matrix
+rating_mat <- as.matrix(movies_df_clean)
+
+# Using this from RecommenderLab to omit NA values
+rrm <- as(rating_mat, "realRatingMatrix")
+```
+
+#### Splitting The Data
+
+What we are gonna do here is split the data by training 80% of it, and then testing 20% of it.
+
+We will also consider a "good rating" to be 4 and 5 with this survey.
+
+`given = -1` means that R will pretend that a user has not seen a movie so it can grade the model's guess.
+
+```{r splitting data 80/20}
+set.seed(607)
+scheme <- evaluationScheme(
+  data = rrm,
+  method = "split",
+  train = 0.8,
+  given = -1,
+  goodRating = 4
+)
+```
+
+#### Training the Model
+
+Using a <mark>User Based Collaborative Filtering</mark>, we will find users with similar ratings and predict if a user who has not seen a movie will rate it the same way.
+
+```{r UBCF training model}
+model_ubcf <- Recommender(getData(scheme, "train"), method = "UBCF", parameter = list(nn = 5))
+
+pred_ubcf <- predict(model_ubcf, getData(scheme, "known"), type = "ratings")
+
+error_metrics <- rbind(
+  UBCF    = calcPredictionAccuracy(pred_ubcf, getData(scheme, "unknown"))
+)
+
+print(error_metrics, 3)
+```
+
+We Have these numbers but what do they mean?
+
+-   RMSE: 1.48
+
+-   MSE: 2.18
+
+-   MAE 1.37
+
+[**MAE Mean Absolute Error:**]{.underline} The model's guess are off about 1.4. If a user rated a movie a 5, the model would assume they rated it around 3.6.
+
+[**RMSE Root Mean Squared Error:**]{.underline} Measures average rating error of 1.48. However in general cases, it would penalize bigger misses, but because this number is close to the MAE, it makes steady guesses than wild guesses. With RMSE $>=$ MAE always, and the closer they are, the more evenly spread the errors are.
+
+[**MSE Mean Squared Error:**]{.underline} It is RMSE squared, computers rely on this more than humans, we only care about MAE and RMSE.
+
+```{r top 5 metrics}
+top5_ubcf <- predict(model_ubcf, getData(scheme, "known"), type = "topNList", n = 5)
+
+topn_metrics <- rbind(
+  UBCF = calcPredictionAccuracy(
+    top5_ubcf,
+    getData(scheme, "unknown"),
+    given = rowCounts(getData(scheme, "known")),
+    goodRating = 4
+  )
+)
+
+print(round(topn_metrics[, c("precision", "recall", "TPR", "FPR")], 3))
+```
+
+We also have these numbers and what do they mean?
+
+Precision: 0.233
+
+Recall: 1.000
+
+TPR: 1.000
+
+FPR: 0.833
+
+[**Precision:**]{.underline} 23.3% of the movies in the top 5 list matched a hidden favorite movie.
+
+[**Recall:**]{.underline} Out of the hidden movies that users loved (4 or 5), the top 5 list successfully captured 100% of them, so the top 5 list would include them every single time.
+
+[**TPR (True Positive Rate):**]{.underline} Like recall, it has 100% rate for finding hidden movies.
+
+[**FPR (False Positive Rate):**]{.underline} 83.3% of movies that a user didn't want still ended up in their top 5 list. It catches 1 of their favorite movies, but the other 4 are stuff that are not their favorites.
+
+#### Recommendation Output
+
+```{r recommendation output}
+getList(predict(model_ubcf, rrm[1:3], n = 5))
+
+as(predict(model_ubcf, rrm[1:3], type = "ratings"), "matrix")
+```
+
+### Building The Recommendation System (`POPULAR`)
+
+This time let us use a different type of recommendation system, `POPULAR` to see if the results have changed.
+
+Instead of splitting the data, we will use Cross-Validation
+
+#### Cross Validation
+
+```{r cross validation}
+set.seed(606)
+scheme_cv <- evaluationScheme(
+  data = rrm,
+  method = "cross-validation",
+  k = 5,
+  given = -1,
+  goodRating = 4
+)
+```
+
+#### Rating Prediction Accuracy
+
+```{r cv prediction accuracy}
+pop_ratings <- evaluate(
+  x = scheme_cv,
+  method = "POPULAR",
+  type = "ratings"  
+)
+
+avg(pop_ratings)
+```
+
+[**MAE Mean Absolute Error:**]{.underline} The model’s guess are off about 0.94. If a user rated a movie a 5, the model would assume they rated it around 4.06.
+
+[**RMSE Root Mean Squared Error:**]{.underline} Measures average rating error of 1.53.
+
+#### Evaluating Metrics
+
+```{r evaluating metrics}
+pop_topn <- evaluate(
+  x = scheme_cv,
+  method = "POPULAR",
+  type = "topNList",
+  n = 5
+)
+
+print(round(avg(pop_topn)[, c("precision", "recall", "TPR", "FPR")], 3))
+```
+
+Precision: 0.283
+
+Recall: 1.000
+
+TPR: 1.000
+
+FPR: 1.000
+
+[**Precision:**]{.underline} 28.3% of the movies in the top 5 list matched a hidden favorite movie.
+
+[**Recall:**]{.underline} Out of the hidden movies that users loved (4 or 5), the top 5 list successfully captured 100% of them, so the top 5 list would include them every single time.
+
+[**TPR (True Positive Rate):**]{.underline} Like recall, it has 100% rate for finding hidden movies.
+
+[**FPR (False Positive Rate):**]{.underline} 100% of movies that a user didn’t want still ended up in their top 5 list.
+
+#### Recommendation Output
+
+```{r output for cv}
+model_pop <- Recommender(getData(scheme_cv, "train", run = 1), method = "POPULAR")
+
+getList(predict(model_pop, rrm[1:3], n = 5))
+
+# 3. Print their exact predicted star ratings
+as(predict(model_pop, rrm[1:3], type = "ratings"), "matrix")
+```
+
+### Side by Side Comparison
+
+| [Metric]{.underline} | [`UBCF`]{.underline} | [`POPULAR`]{.underline} |
+|:--------------------:|:--------------------:|:-----------------------:|
+|         RMSE         |         1.48         |          1.13           |
+|         MSE          |         2.18         |          1.53           |
+|         MAE          |         1.37         |          0.93           |
+|      Precision       |        0.233         |          0.283          |
+|        Recall        |        1.000         |          1.000          |
+|         TPR          |        1.000         |          1.000          |
+|         FPR          |        0.833         |          1.000          |
+
+: UBCF vs POPULAR
+
+## Conclusion
+
+Using two different types of recommendation systems highlights a difference of when to use something based on the dataset and the limitations. For this dataset, there are about 20 rows of data and using a model to create a recommendation system especially on a survey with 6 movie options has a lot of limitations.
+
+However comparing both methods, it is clear that for a dataset this size `POPULAR` was a better option than `UBCF`.
+
+As mentioned, there are 6 movie options in this dataset, and not a lot of people have seen most movies, which is where `UBCF` fails to group people as it performed poorly due to disconnect in user similarities. Alternatively, for `POPULAR` it is easier to use on a dataset this size as it only cares about the ratings rather than grouping people.
+
+From the side by side comparison table, `UBCF` shows higher error rates as it struggled to find users with matching preferences, whereas `POPULAR` performed better across rating accuracy and precision metrics. Even though both models are tied in TPR and FPR, it reflects a limitation of the small dataset rather than a "perfect model" since a top 5 will include 4/5 of the movies for each user. Ultimately, what we can take away from this is that: smaller dataset use `POPULAR`, bigger dataset user `UBCF`.
