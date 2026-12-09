@@ -148,12 +148,12 @@ library(ggrepel)
 ```{r reading data}
 #| echo: false
 
-all_seasons_cleaned_final <- read.csv("https://raw.githubusercontent.com/HaiderrX/CUNY-SPS-MSDS/refs/heads/main/DATA607/Projects/Final_Project/data/clean/final_table.csv") %>%
+all_seasons_cleaned_final <- read.csv("https://raw.githubusercontent.com/HaiderrX/CUNY-SPS-MSDS/refs/heads/main/DATA607/Projects/Final_Project/data/clean/final_table_wide.csv") %>%
   select(-regulation_era_B, -engine_supplier_B) %>%
   rename(regulation_era = regulation_era_A,
          engine_supplier = engine_supplier_A)
 
-final_table <- read.csv("https://raw.githubusercontent.com/HaiderrX/CUNY-SPS-MSDS/refs/heads/main/DATA607/Projects/Final_Project/data/clean/penultimate_table.csv")
+final_table <- read.csv("https://raw.githubusercontent.com/HaiderrX/CUNY-SPS-MSDS/refs/heads/main/DATA607/Projects/Final_Project/data/clean/final_table_long.csv")
 ```
 
 ## Behind the Wheel or Under the Hood?
@@ -394,9 +394,9 @@ summary(first_model)
 ::: {.column width="48%"}
 ### Variance Breakdown
 
--   `constructor_season`: 45.1% of variation (4.5 pts/race); The car and team setup drive nearly half of a driver's points.
--   `driver_id`: 6.7% of variation (1.7 pts/race);  Individual skill still plays a meaningful, consistent role.
--   `Residual`: 48.2% of variation (4.7 pts/race); DNFs, incidents, and the top-10 points cutoff create massive weekend swings.
+-   `constructor_season`: 44.9% of variation (4.5 pts/race); The car and team setup drive nearly half of a driver's points.
+-   `driver_id`: 6.8% of variation (1.7 pts/race); Individual skill still plays a meaningful, consistent role.
+-   `Residual`: 48.3% of variation (4.7 pts/race); DNFs, incidents, and the top-10 points cutoff create massive weekend swings.
 :::
 ::::::
 
@@ -476,7 +476,7 @@ driver_effects %>%
   select(rank, driver_full_name, estimate, se, lower, upper)
 ```
 
-:::: {.columns}
+:::::: columns
 ::: {.column width="63%"}
 ```{r plot for driver effects}
 #| echo: false
@@ -506,14 +506,15 @@ ggplot(driver_effects, aes(x = estimate, y = driver_full_name)) +
   )
 ```
 :::
-::: {.column width="35%"}
-::: {style="font-size: 0.72em; line-height: 1.35;"}
-- Orders all 64 drivers from lowest (1) to highest (64) based on points added or lost compared to an average driver in the exact same car.
 
-- Avoid direct 1-to-1 comparisons, drivers with only a few races or a single season have much wider uncertainty than racers with 4+ seasons.
-:::
+:::: {.column width="35%"}
+::: {style="font-size: 0.72em; line-height: 1.35;"}
+-   Orders all 64 drivers from lowest (1) to highest (64) based on points added or lost compared to an average driver in the exact same car.
+
+-   Avoid direct 1-to-1 comparisons, drivers with only a few races or a single season have much wider uncertainty than racers with 4+ seasons.
 :::
 ::::
+::::::
 
 ## Team Switch Analysis
 

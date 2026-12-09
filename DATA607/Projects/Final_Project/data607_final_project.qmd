@@ -141,7 +141,7 @@ csl: https://www.zotero.org/styles/modern-language-association
 
 ## Abstract
 
-In Formula 1 performance analysis, it is quite a challenge to differentiate a driver's skill from constructor performance, as the top drivers compete in the fastest cars which creates skewed data across the grid and race outcomes are subject to unpredictable weekend variability. Using race results across the 2014-2026 Formula 1 seasons, which will include 64 drivers, this observational study evaluates the relative contributions of equipment and driver ability through a three-step statistical framework. First, a binomial test comparing paired teammate outcomes against a 50% random expectation finds performance within **6.7% (CHANGE THIS)** of pure chance, demonstrating the impact of mechanical reliability, strategy decisions, and weather uncertainty. Second, a linear mixed-effects model separating constructor-season effects from individual driver intercepts indicates that the car accounts for the majority share of points variation yet driver talent remains a measurable difference, ranking 21 of 64 drivers above an equal-car baseline, led by Max Verstappen. Lastly, a team-switcher analysis of 24 drivers across constructor lineages, proves statistically inconclusive due to small sample sizes, shifting teammate benchmarks, and adaptation effects as illustrated by Lewis Hamilton's transition from Mercedes to Ferrari. Collectively, these results confirm that while superior cars drive championship contention, individual driver skill measurably elevates performance when equipment is held equal.
+In Formula 1 performance analysis, it is quite a challenge to differentiate a driver's skill from constructor performance, as the top drivers compete in the fastest cars which creates skewed data across the grid and race outcomes are subject to unpredictable weekend variability. Using race results across the 2014-2026 Formula 1 seasons, which will include 64 drivers, this observational study evaluates the relative contributions of equipment and driver ability through a three-step statistical framework. First, a binomial test comparing paired teammate outcomes against a 50% random expectation finds performance within **6.7%** of pure chance, demonstrating the impact of mechanical reliability, strategy decisions, and weather uncertainty. Second, a linear mixed-effects model separating constructor-season effects from individual driver intercepts indicates that the car accounts for the majority share of points variation yet driver talent remains a measurable difference, ranking 21 of 64 drivers above an equal-car baseline, led by Max Verstappen. Lastly, a team-switcher analysis of 24 drivers across constructor lineages, proves statistically inconclusive due to small sample sizes, shifting teammate benchmarks, and adaptation effects as illustrated by Lewis Hamilton's transition from Mercedes to Ferrari. Collectively, these results confirm that while superior cars drive championship contention, individual driver skill measurably elevates performance when equipment is held equal.
 
 ## Motivation
 
@@ -384,14 +384,14 @@ head(all_f1_season_list, 10)
 
 ##### Saving Season Data
 
-After successfully gathering season data from 2014-present, we can save it in a .`csv` file as we do not want to go through the hassle of making more requests to the server.
+After successfully gathering season data from 2014-2026, we can save it in a .`csv` file as we do not want to go through the hassle of making more requests to the server.
 
 [**Note:**]{.underline} This is not the fully cleaned data, we are saving the raw data if it is necessary to redo the data cleaning process.
 
 ```{r save season data}
 # Uncomment to run this call
 
-# write.csv(all_f1_season_list, "f1_seasons_data_raw.csv", row.names = FALSE)
+#write.csv(all_f1_season_list, "f1_seasons_data_raw.csv", row.names = FALSE)
 ```
 
 #### Qualifying Data
@@ -503,7 +503,7 @@ After successfully gathering qualifying data from 2014-2026, we can save it in a
 ```{r saving raw qualifying data}
 # Uncomment to save to CSV
 
-# write.csv(all_f1_quali, "f1_qualifying_data_raw.csv", row.names = FALSE)
+#write.csv(all_f1_quali, "f1_qualifying_data_raw.csv", row.names = FALSE)
 ```
 
 ### Data Cleaning
@@ -852,7 +852,7 @@ qualifying_cleaned_2026 <- clean_quali_function(qualifying_raw_2026) %>%
 ```{r full qualifying variable}
 #| eval: false
 
-all_qualifying_cleaned <- clean_quali_function(all_qualifying_raw) %>% 
+all_qualifying_cleaned <- clean_quali_function(all_qualifying_raw) %>%
   left_join(
     all_seasons_cleaned |> select(season, round, driver_id, constructor_id),
     by = c("season", "round", "driver_id")
@@ -956,7 +956,7 @@ glimpse(engines)
 current_clean_all_season <- read_csv("https://raw.githubusercontent.com/HaiderrX/CUNY-SPS-MSDS/refs/heads/main/DATA607/Projects/Final_Project/data/clean/seasons/all_seasons_cleaned.csv") |>
   rename(finish_position = position)
 
-current_clean_all_quali <- read_csv("http://raw.githubusercontent.com/HaiderrX/CUNY-SPS-MSDS/refs/heads/main/DATA607/Projects/Final_Project/data/clean/qualifying/all_qualifying_cleaned.csv") |>
+current_clean_all_quali <- read_csv("https://raw.githubusercontent.com/HaiderrX/CUNY-SPS-MSDS/refs/heads/main/DATA607/Projects/Final_Project/data/clean/qualifying/all_qualifying_cleaned.csv") |>
   rename(quali_position = position)
 
 head(current_clean_all_season)
@@ -984,7 +984,7 @@ head(combined_season_and_quali, 10)
 
 # Uncomment if you need to save
 
-# write.csv(combined_season_and_quali, "combined_season_quali.csv", row.names = FALSE)
+#write.csv(combined_season_and_quali, "combined_season_quali.csv", row.names = FALSE)
 ```
 
 Now we need to do a join on the engines and era respectively
@@ -1008,7 +1008,7 @@ head(final_table, 10)
 
 # Uncomment if you need to save
 
-# write_csv(final_table, "penultimate_table.csv")
+#write_csv(final_table, "final_table_long.csv")
 ```
 
 Alas, we have our full dataset, `final_table`.
@@ -1056,7 +1056,7 @@ head(all_seasons_cleaned_final)
 #| echo: false
 
 # Uncomment if you need to save
-# write.csv(all_seasons_cleaned_final, "final_table.csv", row.names = FALSE)
+#write.csv(all_seasons_cleaned_final, "final_table_wide.csv", row.names = FALSE)
 ```
 
 With that, we have finally processed our dataset.
@@ -1065,331 +1065,6 @@ With that, we have finally processed our dataset.
 
 If it is necessary, we can analyze a season's dataset if anything interesting appears.
 
-### Data Cleaning One Shot
-
-This is if you want to do the data cleaning process in less chunks without seeing it step-by-step.
-
-**It is important you run these chunks in the order it is presented**
-
-#### All Functions
-
-```{r all functions}
-#| eval: false
-
-clear_f1_cache()
-
-get_season_function <- function(season_year) {
-  # Get the schedule for a year
-  schedule_data <- load_schedule(season = season_year)
-  total_rounds  <- seq_len(nrow(schedule_data))
-  
-  safe_load_results <- purrr::possibly(load_results, otherwise = NULL)
-  
-  # Create an empty list to store data
-  # This represents each racing weekend for that season
-  results_list <- list()
-  
-  # For loop to fetch round sequentially
-  # Also placing round, season, and the df in a dataframe in the existing list
-  for (r in total_rounds) {
-    df <- safe_load_results(season = season_year, round = r)
-    
-    # Skip rounds that errored or came back empty (e.g. not raced yet)
-    if (is.null(df) || nrow(df) == 0) {
-      message("  No data for ", season_year, " round ", r, " - skipping")
-      next
-    }
-    
-    retrieved_at <- format(Sys.time(), tz = "UTC", usetz = TRUE)
-
-    df <- df |>
-      dplyr::mutate(dplyr::across(dplyr::everything(), as.character)) |>
-      dplyr::mutate(
-        season          = as.character(season_year),
-        round           = as.character(r),
-        retrieved_at    = retrieved_at,
-        source_url      = paste0("https://api.jolpi.ca/ergast/f1/", season_year, "/", r, "/results.json"),
-        f1dataR_version = as.character(utils::packageVersion("f1dataR")),
-        .before = 1
-      )
-    
-    results_list[[r]] <- df
-    
-    Sys.sleep(1.2)
-  }
-  
-  if (length(results_list) == 0) return(NULL)
-  
-  return(dplyr::bind_rows(results_list))
-}
-
-get_qualifying_function <- function(season_year) {
-  schedule_data <- load_schedule(season = season_year)
-  total_rounds  <- seq_len(nrow(schedule_data))
-
-  # Protection at the round level, so one missing round can't wipe out a season
-  safe_load_quali <- purrr::possibly(load_quali, otherwise = NULL)
-
-  results_list <- list()
-
-  for (r in total_rounds) {
-    df <- safe_load_quali(season = season_year, round = r)
-
-    # Skip rounds that give an error or is empty (such not raced yet)
-    if (is.null(df) || nrow(df) == 0) {
-      message("  No qualifying data for ", season_year, " round ", r, " - skipping")
-      next
-    }
-
-    retrieved_at <- format(Sys.time(), tz = "UTC", usetz = TRUE)
-
-    df <- df |>
-      dplyr::mutate(dplyr::across(dplyr::everything(), as.character)) |>
-      dplyr::mutate(
-        season          = as.character(season_year),
-        round           = as.character(r),
-        retrieved_at    = retrieved_at,
-        source_url      = paste0("https://api.jolpi.ca/ergast/f1/", season_year, "/", r, "/qualifying.json"),
-        f1dataR_version = as.character(utils::packageVersion("f1dataR")),
-        .before = 1
-      )
-
-    results_list[[r]] <- df
-    Sys.sleep(1.2)
-  }
-
-  if (length(results_list) == 0) return(NULL)
-  return(dplyr::bind_rows(results_list))
-}
-
-mechanical_status <- c(
-  "Brakes", "Clutch", "Drivetrain", "Electrical", "Electronics", "Engine",
-  "ERS", "Exhaust", "Gearbox", "Hydraulics", "Mechanical", "Oil leak",
-  "Oil pressure", "Power Unit", "Suspension", "Technical", "Turbo",
-  "Water leak", "Water pressure", "Wheel", "Power loss", "Fuel system", 
-  "Transmission", "Tyre", "Throttle", "Brake duct", "Battery", "Overheating", 
-  "Wheel nut", "Vibrations", "Driveshaft", "Fuel pressure", "Seat", 
-  "Spark plugs", "Steering", "Out of fuel", "Radiator", "Cooling system", 
-  "Water pump", "Fuel leak", "Fuel pump", "Undertray", "Differential"
-)
-incident_status <- c(
-  "Accident", "Collision", "Collision damage", "Damage", "Puncture",
-  "Rear wing", "Spun off", "Front wing", "Debris"
-)
-
-incident_status <- c(
-  "Accident", "Collision", "Collision damage", "Damage", "Puncture",
-  "Rear wing", "Spun off", "Front wing", "Debris"
-)
-
-# start of the function
-clean_season_function <- function(raw_df) {
-  clean <- raw_df |>
-    select(season, round, driver_id, constructor_id, grid, position, points, laps, status) |>
-    mutate(
-      across(c(season, round, grid, position, points, laps), as.numeric),
-      status_raw = status,
-      status = case_when(
-        status == "Finished" | status == "Lapped" | stringr::str_detect(status, "^\\+\\d+ Laps?") ~ "finished",
-        status %in% mechanical_status ~ "mechanical",
-        status %in% incident_status ~ "incident",
-        TRUE ~ "other"
-      )
-    )
-  
-  # If there are other statuses that exist that are in the "other" mapping, we will see if it is there
-  expected_other <- c("Retired", "Withdrew", "Disqualified", "Excluded", "Illness", "Did not start")
-  unexpected_other <- clean |>
-    dplyr::filter(status == "other", !status_raw %in% expected_other) |>
-    dplyr::distinct(status_raw) |>
-    dplyr::pull(status_raw)
-
-  if (length(unexpected_other) > 0) {
-    message("Unmapped statuses in 'other': ", paste(unexpected_other, collapse = ", "))
-  }
-
-  dplyr::select(clean, -status_raw)
-}
-
-clean_quali_function <- function(raw_df) {
-  raw_df |>
-    select(season, round, driver_id, position, q1_sec, q2_sec, q3_sec) %>%
-    mutate(across(c(q1_sec, q2_sec, q3_sec), ~ as.numeric(na_if(as.character(.x), "NULL"))))
-}
-```
-
-#### Read Hand Coded Files
-
-```{r read in hand coded csvs}
-#| eval: false
-
-eras <- data.frame(
-  season = c("2014", "2015", "2016", 
-             "2017", "2018", "2019", 
-             "2020", "2021", "2022", 
-             "2023", "2024", "2025", 
-             "2026"),
-   regulation_era = c(
-    "narrow-car", "narrow-car", "narrow-car",
-    "wide-car", "wide-car", "wide-car", 
-    "wide-car", "wide-car", "ground effect", 
-    "ground effect", "ground effect", "ground effect",
-    "active aero"
-  )
-  ) |>
-  mutate(season = as.numeric(season))
-
-
-engines <- read_csv("https://raw.githubusercontent.com/HaiderrX/CUNY-SPS-MSDS/refs/heads/main/DATA607/Projects/Final_Project/data/clean/hand-coded/engines.csv")
-
-engines <- engines |>
-  dplyr::mutate(
-    constructor_id = dplyr::case_when(
-      constructor_id == "alfa_romeo"   & season %in% 2019:2023 ~ "alfa",
-      constructor_id == "kick_sauber"  & season == 2024         ~ "sauber",
-      constructor_id == "rb_vcarb"     & season == 2024         ~ "rb",
-      constructor_id == "racing_bulls" & season %in% 2025:2026  ~ "rb",
-      constructor_id == "marussia"     & season == 2015         ~ "manor",
-      TRUE ~ constructor_id
-    )
-  )
-```
-
-#### Data Acquisition
-
-```{r processing data acquisition & management en mass}
-#| eval: false
-
-# Clears past errors
-clear_f1_cache()
-
-# For data that doesn't exist yet as a precaution
-safely_get_results <- purrr::possibly(get_season_function, otherwise = NULL)
-
-# Targeting seasons and creating the list
-years <- 2014:2026
-season_list <- list()
-
-# Loop over the years to extract data
-for (year in years) {
-  message("Processing Season: ", year, "")
-  
-  season_df <- tryCatch(
-    get_season_function(year),
-    error = function(e) {
-      message("FAILED ", year, ": ", conditionMessage(e))
-      NULL
-    }
-  )
-  
-  if (is.null(season_df)) {
-    failed <- c(failed, year)
-    next
-  }
-  readr::write_csv(season_df, paste0("results_", year, ".csv"))
-  
-  season_list[[as.character(year)]] <- season_df
-  Sys.sleep(4.0)
-}
-
-# Create a new variable name for all rows of data
-all_f1_season_list <- dplyr::bind_rows(season_list)
-
-
-# Clears past errors
-clear_f1_cache()
-
-# Targeting seasons and creating the list
-years <- 2014:2026
-qualifying_list <- list()
-failed_quali <- c()
-
-# Loop over the years to extract data
-for (year in years) {
-  message("Processing Qualifying Season: ", year, "")
-  
-  quali_df <- tryCatch(
-    get_qualifying_function(year),
-    error = function(e) {
-      message("FAILED ", year, ": ", conditionMessage(e))
-      NULL
-    }
-  )
-  
-  if (is.null(quali_df)) {
-    failed_quali <- c(failed_quali, year)
-    next
-  }
-  
-  readr::write_csv(quali_df, paste0("quali_", year, ".csv"))
-  
-  qualifying_list[[as.character(year)]] <- quali_df
-  Sys.sleep(4.0)
-}
-
-# Create a new variable name for all rows of data
-all_f1_quali <- dplyr::bind_rows(qualifying_list)
-```
-
-#### All Data Clean Steps
-
-```{r data clean in one chunk}
-#| eval: false
-
-all_seasons_cleaned <- clean_season_function(all_f1_season_list)
-
-all_qualifying_cleaned <- clean_quali_function(all_f1_quali) %>% 
-  left_join(
-    all_seasons_cleaned |> select(season, round, driver_id, constructor_id),
-    by = c("season", "round", "driver_id")
-  ) %>%
-  select(season, round, driver_id, constructor_id, position, q1_sec, q2_sec, q3_sec)
-
-combined_season_and_quali <- all_seasons_cleaned %>%
-  left_join(all_qualifying_cleaned, by = c("season", "round", "driver_id")) |>
-  select(-constructor_id.y) |>
-  rename(constructor_id = constructor_id.x)
-
-engines_combined <- combined_season_and_quali %>%
-  left_join(engines, by = c("season", "constructor_id"))
-
-final_table <- engines_combined %>%
-  left_join(eras, by = c("season"))
-
-eligible <- final_table |>
-  dplyr::filter(status %in% c("finished", "incident"))
-
-make_pairs <- function(df) {
-  df |>
-    dplyr::inner_join(
-      df,
-      by = dplyr::join_by(season, round, constructor_id, driver_id < driver_id),
-      suffix = c("_A", "_B")
-    ) |>
-    dplyr::mutate(
-      finish_diff = finish_position_A - finish_position_B,
-      grid_diff   = grid_A - grid_B,
-      quali_diff  = quali_position_A - quali_position_B,
-      abs_finish_gap = abs(finish_diff),
-      A_beat_B    = finish_position_A < finish_position_B
-    )
-}
-
-teammate_pairs <- make_pairs(eligible)
-teammate_pairs_all <- make_pairs(final_table)
-
-all_seasons_cleaned_final <- teammate_pairs_all
-
-all_seasons_cleaned_final <- all_seasons_cleaned_final %>%
-  select(-regulation_era_B, -engine_supplier_B) %>%
-  rename(regulation_era = regulation_era_A,
-         engine_supplier = engine_supplier_A)
-
-# Uncomment if you need to save
-
-# write.csv(all_seasons_cleaned_final, "final_table.csv", row.names = FALSE)
-```
-
 ### Data Dictionary
 
 Now that we have the dataset we want to work with, we can proceed to answer the question we are interested in.
@@ -1397,7 +1072,7 @@ Now that we have the dataset we want to work with, we can proceed to answer the 
 ```{r read in the final data}
 #| echo: false
 
-all_seasons_cleaned_final <- read.csv("https://raw.githubusercontent.com/HaiderrX/CUNY-SPS-MSDS/refs/heads/main/DATA607/Projects/Final_Project/data/clean/final_table.csv") %>%
+all_seasons_cleaned_final <- read.csv("https://raw.githubusercontent.com/HaiderrX/CUNY-SPS-MSDS/refs/heads/main/DATA607/Projects/Final_Project/data/clean/final_table_wide.csv") %>%
   select(-regulation_era_B, -engine_supplier_B) %>%
   rename(regulation_era = regulation_era_A,
          engine_supplier = engine_supplier_A)
@@ -2416,7 +2091,7 @@ pairing_seasons_final %>%
   filter(n_races_used < 10)
 ```
 
-There are only 4 cases of less than 10 races, so we will keep these in our table as it does not violate the threshold.
+There are only 3 cases of less than 10 races, so we will keep these in our table as it does not violate the threshold.
 
 ### Binomial Test
 
@@ -2457,9 +2132,9 @@ cat("p-value:", 1/n_sims)
 
 To test if there is a gap between luck and reality in Formula 1, using the binomial test to draw 10,000 simulations pretending that each race was 50/50 between both drivers. To begin, simulating 10,000 seasons with 16 races gave a mean of 0.5995063, showing that even under pure luck in a 16-race sample, the winner share averages around 0.60.
 
-Adding onto the 50/50 binomial test across all pairings returned a pure-luck mean of 0.6018, which is close to the 16-race benchmark.
+Adding onto the 50/50 binomial test across all pairings returned a pure-luck mean of 0.6006, which is close to the 16-race benchmark.
 
-Comparing that to reality, the observed mean is 0.672943, which is roughly 0.071 points higher than the simulated average for pure luck.
+Comparing that to reality, the observed mean is 0.672871, which is roughly 0.071 points higher than the simulated average for pure luck.
 
 However reality is not just "pure luck" or pure driver skill, factors such as mid-season upgrades that favor one side, strategy changes, or team orders. This comparison highlights the gap between an unassisted 50/50 luck baseline and real-world F1 racing where non-random factors come into play.
 
@@ -2577,13 +2252,13 @@ summary(first_model)
 
 Lets simplify the summary of what the model is telling us.
 
-There are 5523 entries, with 133 groups of `constructor_season` and 64 `driver_id` groups.
+There are 5611 entries, with 133 groups of `constructor_season` and 65 `driver_id` groups.
 
 We can see that the average driver scores 4.3909 points per race, however there are other factors that pushes a drivers score high or low from there.
 
--   `constructor_season` (***variance: 20.52, 45.1% of the total variation)*** Which means that depending on your team for that season, it shifts a driver's points around 4.5 points per race
--   `driver_id` ***(variance 3.05, 6.7% of the total variation)*** which is the lowest of these factors, but whoever is operating a vehicle still plays a meaningful role in earning points for themselves and the team shiftting scores roughly 1.7 points per race.
--   `Residual`: ***(variance: 21.94. 48.2% of the total variation)*** This represents the unpredictability in a F1 grand prix race such as mechanical issues, incidental issues, or the points system where the top 10 would get points and from 11th place and lower would get 0, which affects the scores around 4.7 points on any given racing weekend.
+-   `constructor_season` (***variance: 20.41, 44.9% of the total variation)*** Which means that depending on your team for that season, it shifts a driver's points around 4.5 points per race
+-   `driver_id` ***(variance 3.09, 6.8% of the total variation)*** which is the lowest of these factors, but whoever is operating a vehicle still plays a meaningful role in earning points for themselves and the team shifting scores roughly 1.7 points per race.
+-   `Residual`: ***(variance: 21.91. 48.3% of the total variation)*** This represents the unpredictability in a F1 grand prix race such as mechanical issues, incidental issues, or the points system where the top 10 would get points and from 11th place and lower would get 0, which affects the scores around 4.7 points on any given racing weekend.
 
 Because the car having a major variation than the driver, it tells us that drivers such as Max Verstappen, Lewis Hamilton, or Charles Leclerc, depend on the car's technology and team operations. These things carry more weight in a F1 race than a driver's identity alone.
 
@@ -2620,7 +2295,7 @@ With this Repeated Measures of Analysis of Variance summary, we will see how muc
 ranova(first_model)
 ```
 
-To break this table down, we can see that the baseline model, `<none>`, starts at 33324. But when we add `driver_id` to the model, it jumps by 355 points, and then adding `constructor_season`, it jumps by 1,619 points. Which tells us if we were to drop both random effects, it would damage how significant the results of the variation from the model.
+To break this table down, we can see that the baseline model, `<none>`, starts at 33841. But when we add `driver_id` to the model, it jumps by 367 points, and then adding `constructor_season`, it jumps by 1,279 points. Which tells us if we were to drop both random effects, it would damage how significant the results of the variation from the model.
 
 ### Second Mixed Model
 
@@ -2687,11 +2362,11 @@ summary(filtered_model)
 
 Dropping mechanical DNF status races has improved the variation for the random effects.
 
--   `constructor_season` (variance: 24.309, 51.3% of the total variation). The difference between this and the first one is by 6.2 percent! Without any mechanical statuses in a race, we can see that in an ideal setting if there are no mechanical issues in any of the cars, it will affect a driver's points by 4.9 points per race.
+-   `constructor_season` (variance: 24.067, 50.9% of the total variation). The difference between this and the first one is by 6.0 percent! Without any mechanical statuses in a race, we can see that in an ideal setting if there are no mechanical issues in any of the cars, it will affect a driver's points by 4.9 points per race.
 
--   `driver_id` (variance: 3.159, 6.7% of the total variation). This has remained the same in comparison to the first model's variation.
+-   `driver_id` (variance: 3.208, 6.8% of the total variation). This has remained the same in comparison to the first model's variation.
 
--   `Residual` (variance: 19.937, 42.1% of the total variation). Interestingly the unpredictability has decreased by 6.2 percent. Which tells us that mechanical issues factor in 6.2% in any race, but the other external factors tell us otherwise.
+-   `Residual` (variance: 21.913, 48.3% of the total variation). This has remained the same in comparison to the first models' variation.
 
 ### Variance Share Table 3
 
@@ -2718,7 +2393,7 @@ vc_shares_3
 ranova(filtered_model)
 ```
 
-We can see how much of a jump the LRT scores have from the baseline to the `constructor_sesaon` without any mechanical issues, 374.45 and 1762.40 respectively. But in Formula 1, this is only a fantasy as mechanical issues are inevitably going to happen.
+We can see how much of a jump the LRT scores have from the baseline to the `constructor_sesaon` without any mechanical issues, 386.96 and 1782.23 respectively. But in Formula 1, this is only a fantasy as mechanical issues are inevitably going to happen.
 
 ### Ranking Driver Effects Table
 
@@ -2838,24 +2513,17 @@ These two plots will highlight how many entries per season exist for our first m
 
 p_seasons <- model_data %>%
   count(season) %>%
-  mutate(is_partial = season == 2026) %>%
-  ggplot(aes(x = factor(season), y = n, fill = is_partial)) +
-  geom_col(width = 0.7) +
-  scale_fill_manual(
-    values = c("FALSE" = "firebrick3", "TRUE" = "seagreen3"),
-    labels = c("Complete Season", "2026 (Partial)"),
-    name = NULL
-  ) +
+  ggplot(aes(x = factor(season), y = n)) +
+  geom_col(width = 0.7, fill = "firebrick3") +
   labs(
     title = "Race Entries per Season",
-    subtitle = "2026 is partial relative to full seasons",
+    subtitle = "Complete Formula 1 seasons (2014–2026)",
     x = "Season",
     y = "Number of Rows"
   ) +
   theme_minimal() +
   theme(
-    axis.text.x = element_text(angle = 45, hjust = 1),
-    legend.position = "top"
+    axis.text.x = element_text(angle = 45, hjust = 1)
   )
 
 p_points <- ggplot(model_data, aes(x = points)) +
@@ -2912,7 +2580,7 @@ switcher_counts
 
 There are 24 distinct drivers that have swapped 2 or more times per lineage.
 
-In the case of Lewis Hamilton, he had 227 races with Mercedes and currently 43 races and counting with Ferrari.
+In the case of Lewis Hamilton, he had 227 races with Mercedes and currently 47 races and counting with Ferrari.
 
 In cases similar to Hamilton where he has had more races with one team versus another, it will skew the average which won't tell us how much of a difference a driver has from one team to another.
 
@@ -3058,9 +2726,9 @@ p_full + p_zoom
 
 Around the origin is a dense cluster which reflects drivers whose average teammate points margins remained small in both gaps. This can be because of minimal behavior change from both stints, similar machinery within constructors, drivers that place in the lower ends of the top 10, or tire degradation that prevent another driver from overtaking their teammate.
 
-For example, Charles Leclerc moved from the Sauber lineage (`+1.43` pts/race) to Ferrari (`+1.65` pts/race), sustaining a positive margin despite stepping up from a midfield benchmark (Marcus Ericsson) to world-champion and race-winning teammates, Sebastian Vettel, Carlos Sainz, and Lewis Hamilton.
+For example, Charles Leclerc moved from the Sauber lineage (`+1.43` pts/race) to Ferrari (`+1.57` pts/race), sustaining a positive margin despite stepping up from a midfield benchmark (Marcus Ericsson) to world-champion and race-winning teammates, Sebastian Vettel, Carlos Sainz, and Lewis Hamilton.
 
-By comparison, Max Verstappen's jump from Toro Rosso (`+1.74` pts/race) to Red Bull (`+7.10` pts/race) illustrates both persistent teammate dominance and how front-running machinery, where top finishes award 25, 18, and 15 points amplifies raw points gaps.
+By comparison, Max Verstappen's jump from Toro Rosso (`+1.74` pts/race) to Red Bull (`+7.22` pts/race) illustrates both persistent teammate dominance and how front-running machinery, where top finishes award 25, 18, and 15 points amplifies raw points gaps.
 
 However this analysis is a limited robustness check as team switches are rare and gaps depend on who the teammate is.
 
@@ -3092,7 +2760,7 @@ stint_compare %>%
   select(driver_full_name, early_team, early_races, early_gap, late_team, late_races, late_gap, same_sign)
 ```
 
-In the case of Lewis Hamilton, given the large sample size difference between his 227 races for Mercedes (`3.12 pts/race`), and 43 races for Ferrari (`-1.60 pts/race`), it is difficult to argue that changing teams diminished the driver's performances. This negative result in Ferrari reflects his first year adaptation period and the strength of Leclerc as a teammate, with both their points being `156` and `242` in 2025 [@f1drivers2025]. In comparison to Mercedes his teammates of Nico Rosberg, Valtteri Bottas, and George Russell were all different. Ultimately, the gap measures him relative to his teammate.
+In the case of Lewis Hamilton, given the large sample size difference between his 227 races for Mercedes (`3.12 pts/race`), and 47 races for Ferrari (`-1.32 pts/race`), it is difficult to argue that changing teams diminished the driver's performances. This negative result in Ferrari reflects his first year adaptation period and the strength of Charles Leclerc as a teammate, with both their points being `156` and `242` in 2025 [@f1drivers2025]. In comparison to Mercedes his teammates of Nico Rosberg, Valtteri Bottas, and George Russell were all different. Ultimately, the gap measures him relative to his teammate.
 
 ## Results
 
