@@ -196,6 +196,14 @@ All raw data will be stored in a Github folder along with the other relevant fil
 -   [Jolpica API](https://github.com/jolpica/jolpica-f1)
 -   [`f1dataR`](https://github.com/SCasanova/f1dataR)
 
+#### Endpoints:
+
+-   [Season:]{.underline} /ergast/f1/seasons/
+
+-   [Race Results:]{.underline} `/ergast/f1/{season}/` and `/ergast/f1/{season}/{round}/results/`
+
+-   [Qualifying:]{.underline} /ergast/f1/{season}/{round}/qualifying/
+
 ### Environment Setup
 
 #### Install Packages
@@ -279,8 +287,6 @@ glimpse(results_2014)
 We can see that for one season we can gather all the necessary data we need along with including the round and what season it is in.
 
 But this process of hard-coding the season and manually typing onto the R chunk makes this process a bit tedious. To improve on this task, we can create a function in R so we can tell the code to gather data for a particular season.
-
-**Caution!** The 2026 season is still on-going so there may be a possible error as we try to gather data that may not exist, so we will implement try and catch blocks.
 
 #### Building `get_season_function` Function
 
@@ -1250,49 +1256,49 @@ driver_presence <- all_seasons_cleaned_final %>%
   mutate(
     driver_full_name = case_match(
       driver_id,
-      "max_verstappen" ~ "Max Verstappen",
-      "hamilton"       ~ "Lewis Hamilton",
-      "leclerc"        ~ "Charles Leclerc",
-      "norris"         ~ "Lando Norris",
-      "piastri"        ~ "Oscar Piastri",
-      "sainz"          ~ "Carlos Sainz",
-      "russell"        ~ "George Russell",
-      "alonso"         ~ "Fernando Alonso",
-      "stroll"         ~ "Lance Stroll",
-      "gasly"          ~ "Pierre Gasly",
-      "ocon"           ~ "Esteban Ocon",
-      "albon"          ~ "Alexander Albon",
-      "tsunoda"        ~ "Yuki Tsunoda",
-      "hulkenberg"     ~ "Nico Hülkenberg",
-      "bottas"         ~ "Valtteri Bottas",
-      "zhou"           ~ "Guanyu Zhou",
-      "kevin_magnussen"~ "Kevin Magnussen",
-      "magnussen"      ~ "Kevin Magnussen",
-      "perez"          ~ "Sergio Pérez",
-      "ricciardo"      ~ "Daniel Ricciardo",
-      "lawson"         ~ "Liam Lawson",
-      "colapinto"      ~ "Franco Colapinto",
-      "bearman"        ~ "Oliver Bearman",
-      "antonelli"      ~ "Kimi Antonelli",
-      "doohan"         ~ "Jack Doohan",
-      "bortoleto"      ~ "Gabriel Bortoleto",
-      "hadjar"         ~ "Isack Hadjar",
-      "sargeant"       ~ "Logan Sargeant",
-      "de_vries"       ~ "Nyck de Vries",
-      "vettel"         ~ "Sebastian Vettel",
-      "raikkonen"      ~ "Kimi Räikkönen",
-      "schumacher"     ~ "Mick Schumacher",
-      "mick_schumacher"~ "Mick Schumacher",
-      "mazepin"        ~ "Nikita Mazepin",
-      "latifi"         ~ "Nicholas Latifi",
-      "giovinazzi"     ~ "Antonio Giovinazzi",
-      "grosjean"       ~ "Romain Grosjean",
-      "kvyat"          ~ "Daniil Kvyat",
-      "kubica"         ~ "Robert Kubica",
-      "rosberg"        ~ "Nico Rosberg",
-      "massa"          ~ "Felipe Massa",
-      "button"         ~ "Jenson Button",
-
+     "max_verstappen"  ~ "Max Verstappen",
+      "hamilton"        ~ "Lewis Hamilton",
+      "leclerc"         ~ "Charles Leclerc",
+      "norris"          ~ "Lando Norris",
+      "piastri"         ~ "Oscar Piastri",
+      "sainz"           ~ "Carlos Sainz",
+      "russell"         ~ "George Russell",
+      "alonso"          ~ "Fernando Alonso",
+      "stroll"          ~ "Lance Stroll",
+      "gasly"           ~ "Pierre Gasly",
+      "ocon"            ~ "Esteban Ocon",
+      "albon"           ~ "Alexander Albon",
+      "tsunoda"         ~ "Yuki Tsunoda",
+      "hulkenberg"      ~ "Nico Hülkenberg",
+      "bottas"          ~ "Valtteri Bottas",
+      "zhou"            ~ "Guanyu Zhou",
+      "kevin_magnussen" ~ "Kevin Magnussen",
+      "magnussen"       ~ "Kevin Magnussen",
+      "perez"           ~ "Sergio Pérez",
+      "ricciardo"       ~ "Daniel Ricciardo",
+      "lawson"          ~ "Liam Lawson",
+      "colapinto"       ~ "Franco Colapinto",
+      "bearman"         ~ "Oliver Bearman",
+      "antonelli"       ~ "Kimi Antonelli",
+      "doohan"          ~ "Jack Doohan",
+      "bortoleto"       ~ "Gabriel Bortoleto",
+      "hadjar"          ~ "Isack Hadjar",
+      "sargeant"        ~ "Logan Sargeant",
+      "de_vries"        ~ "Nyck de Vries",
+      "vettel"          ~ "Sebastian Vettel",
+      "raikkonen"       ~ "Kimi Räikkönen",
+      "schumacher"      ~ "Mick Schumacher",
+      "mick_schumacher" ~ "Mick Schumacher",
+      "mazepin"         ~ "Nikita Mazepin",
+      "latifi"          ~ "Nicholas Latifi",
+      "giovinazzi"      ~ "Antonio Giovinazzi",
+      "grosjean"        ~ "Romain Grosjean",
+      "kvyat"           ~ "Daniil Kvyat",
+      "kubica"          ~ "Robert Kubica",
+      "rosberg"         ~ "Nico Rosberg",
+      "massa"           ~ "Felipe Massa",
+      "button"          ~ "Jenson Button",
+      "webber"          ~ "Mark Webber",
       .default = str_to_title(str_replace_all(driver_id, "_", " "))
     )
   ) %>%
