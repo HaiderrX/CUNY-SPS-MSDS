@@ -509,7 +509,7 @@ ggplot(driver_effects, aes(x = estimate, y = driver_full_name)) +
 
 :::: {.column width="35%"}
 ::: {style="font-size: 0.72em; line-height: 1.35;"}
--   Orders all 64 drivers from lowest (1) to highest (64) based on points added or lost compared to an average driver in the exact same car.
+-   Orders all 64 drivers based on points added or lost compared to an average driver in the exact same car.
 
 -   Avoid direct 1-to-1 comparisons, drivers with only a few races or a single season have much wider uncertainty than racers with 4+ seasons.
 :::
@@ -661,7 +661,7 @@ p_full + p_zoom
 
 ## Conclusion
 
--   6.7% deviation from random chance due to mechanical reliability, strategy calls, or weather
+-   7.3% deviation from random chance due to mechanical reliability, strategy calls, or weather
 
 -   Mixed modeling shows the constructor-season car drives most outcome variation, though driver skill remains statistically meaningful (21 of 64 rank above average; Max Verstappen ranks #1).
 

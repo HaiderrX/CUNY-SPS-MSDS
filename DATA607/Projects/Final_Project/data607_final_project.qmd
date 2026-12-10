@@ -141,7 +141,7 @@ csl: https://www.zotero.org/styles/modern-language-association
 
 ## Abstract
 
-In Formula 1 performance analysis, it is quite a challenge to differentiate a driver's skill from constructor performance, as the top drivers compete in the fastest cars which creates skewed data across the grid and race outcomes are subject to unpredictable weekend variability. Using race results across the 2014-2026 Formula 1 seasons, which will include 64 drivers, this observational study evaluates the relative contributions of equipment and driver ability through a three-step statistical framework. First, a binomial test comparing paired teammate outcomes against a 50% random expectation finds performance within **6.7%** of pure chance, demonstrating the impact of mechanical reliability, strategy decisions, and weather uncertainty. Second, a linear mixed-effects model separating constructor-season effects from individual driver intercepts indicates that the car accounts for the majority share of points variation yet driver talent remains a measurable difference, ranking 21 of 64 drivers above an equal-car baseline, led by Max Verstappen. Lastly, a team-switcher analysis of 24 drivers across constructor lineages, proves statistically inconclusive due to small sample sizes, shifting teammate benchmarks, and adaptation effects as illustrated by Lewis Hamilton's transition from Mercedes to Ferrari. Collectively, these results confirm that while superior cars drive championship contention, individual driver skill measurably elevates performance when equipment is held equal.
+In Formula 1 performance analysis, it is quite a challenge to differentiate a driver's skill from constructor performance, as the top drivers compete in the fastest cars which creates skewed data across the grid and race outcomes are subject to unpredictable weekend variability. Using race results across the 2014-2026 Formula 1 seasons, which will include 64 drivers, this observational study evaluates the relative contributions of equipment and driver ability through a three-step statistical framework. First, a binomial test comparing paired teammate outcomes against a 50% random expectation finds performance within 7.3% of pure chance, demonstrating the impact of mechanical reliability, strategy decisions, and weather uncertainty. Second, a linear mixed-effects model separating constructor-season effects from individual driver intercepts indicates that the car accounts for the majority share of points variation yet driver talent remains a measurable difference, ranking 21 of 64 drivers above an equal-car baseline, led by Max Verstappen. Lastly, a team-switcher analysis of 24 drivers across constructor lineages, proves statistically inconclusive due to small sample sizes, shifting teammate benchmarks, and adaptation effects as illustrated by Lewis Hamilton's transition from Mercedes to Ferrari. Collectively, these results confirm that while superior cars drive championship contention, individual driver skill measurably elevates performance when equipment is held equal.
 
 ## Motivation
 
@@ -155,7 +155,7 @@ The world of sports is driven by excitement, unpredictability, limits of human s
 
 -   [Golf:]{.underline} Challenges patience, spatial awareness, and precision physics.
 
-As new sports are born, they introduce new ways to measure capabilities and innovations, Which leads to a motorsport that establishes these two qualities, Formula 1.
+As new sports are born, they introduce new ways to measure capabilities and innovations, which leads to a motorsport that establishes these two qualities, Formula 1.
 
 ### Formula 1 History
 
@@ -163,9 +163,9 @@ Officially launched in 1950, [@f1arcade2025] Formula 1 has grown exponentially i
 
 ### What is Formula 1?
 
-Formula 1 is not solely a sport where a human is facing extreme gravity pushback, high speeds, heat physical dehydration; Formula 1 is also a sport of engineering. Each constructor must design a unique car within strict regulations. While the cars may look similar on the surface, their underlying engineering and aerodynamics vary significantly.
+Formula 1 is not solely a sport in which the drivers face extreme gravity pushback, high speeds, intense heat, and physical dehydration; it is also a sport of engineering. Each constructor must design a unique car within strict regulations. While the cars may look similar on the surface, their underlying engineering and aerodynamics vary significantly.
 
-Additionally, Formula 1 not only make changes for the cars in the for every race, it also has led to some innovation that modern day drivers use. To list a few [@racwa2024]:
+Additionally, Formula 1 teams not only makes changes to the cars for every race, but it also has led to innovations that modern day drivers use. To list a few [@racwa2024]:
 
 -   Steering-wheel-mounted vehicle controls
 -   Push-button ignition systems
@@ -173,21 +173,21 @@ Additionally, Formula 1 not only make changes for the cars in the for every race
 
 ### Reason for Analysis
 
-With Formula 1's recent surge in popularity, I have become an avid viewer of the sport. With a particular incident during the 2026 Mexico Grand Prix weekend inspiring this analysis.
+With Formula 1's recent surge in popularity, I have become an avid viewer of the sport. However a particular incident during the 2026 Mexico City Grand Prix weekend inspired this analysis.
 
-During qualifying, Ferrari's Lewis Hamilton secured pole position, while his teammate Charles Leclerc had qualified 3rd place, only a few milliseconds apart. Given that both drivers have the same engineered car adjusted to their driving preferences, which raises a key question: was that driver skill, slight difference between the two cars, or mere coincidence?
+During qualifying, Ferrari's Lewis Hamilton secured pole position, while his teammate Charles Leclerc had qualified 3rd place, only a few milliseconds apart. Given that both drivers have the same engineered car adjusted to their driving preferences, this raises a key question: was that driver skill, slight difference between the two cars, or mere coincidence?
 
 [![2026 F1 Mexico City Grand Prix - Qualifying Dashboard](images/clipboard-1624304035.png)](https://www.formula1.com/en/results/2026/races/1298/mexico/qualifying)
 
 ## Research Question
 
-To what extent does car performance dictate the variance in driver championship points during Formula 1's turbo-hybrid era (2014–present)?
+To what extent does car performance dictate the variance in driver championship points during Formula 1's turbo-hybrid era (2014–2026)?
 
 ## Methodology
 
-This analysis leverages the Jolpica API, an open-source data resource specifically dedicated to Formula 1. Which has been used to create a package for R called `f1dataR` [@jolpica2023].
+This analysis leverages the Jolpica API, an open-source data resource specifically dedicated to Formula 1, which has been used to create a software development kit for R called `f1dataR` [@jolpica2023].
 
-Additionally, I will build two hand-coded .csv files covering season and regulation era, and season, constructor, and engine supplier, with both files joining the API data.
+Additionally, I will build two hand-coded `csv` files covering season and regulation era, and season, constructor, and engine supplier, with both files joining the API data.
 
 All raw data will be stored in a Github folder along with the other relevant files from this analysis.
 
@@ -198,11 +198,9 @@ All raw data will be stored in a Github folder along with the other relevant fil
 
 #### Endpoints:
 
--   [Season:]{.underline} /ergast/f1/seasons/
-
+-   [Season:]{.underline} `/ergast/f1/seasons/`
 -   [Race Results:]{.underline} `/ergast/f1/{season}/` and `/ergast/f1/{season}/{round}/results/`
-
--   [Qualifying:]{.underline} /ergast/f1/{season}/{round}/qualifying/
+-   [Qualifying:]{.underline} `/ergast/f1/{season}/{round}/qualifying/`
 
 ### Environment Setup
 
@@ -242,15 +240,13 @@ library(ggrepel)
 
 ## Data Preparation & Cleaning
 
-**Note: If you want to do it in one shot without doing it step by step, go to the heading "Data Cleaning One Shot" if you wish not to see the technical step by step process.**
-
 ### Data Extraction
 
 #### Load in API Data
 
-This will be a sample test to build up our final dataset for the analysis.
+This will serve as a sample test to build toward our final dataset for the analysis.
 
-Testing for one season is usually a good call to see how the rest of the data will be built and built together.
+Testing for one season is a practical way to see how the rest of the data will come together.
 
 #### Test Build For a Season
 
@@ -284,9 +280,9 @@ results_2014 <- dplyr::bind_rows(results_list)
 glimpse(results_2014)
 ```
 
-We can see that for one season we can gather all the necessary data we need along with including the round and what season it is in.
+We can see that for a single season we are able to gather all the necessary data along with the individual rounds.
 
-But this process of hard-coding the season and manually typing onto the R chunk makes this process a bit tedious. To improve on this task, we can create a function in R so we can tell the code to gather data for a particular season.
+However hard-coding the season and manually typing it into the R chunk makes the process a bit tedious. To automate this, we can create a function in R that fetches data for any season.
 
 #### Building `get_season_function` Function
 
@@ -343,9 +339,9 @@ get_season_function <- function(season_year) {
 
 #### Getting 2014-2026 Season Data
 
-Now that we have built our function reproducing from our sample run of the 2014 data, we can now make the attempt to gather the data from seasons 2014 to 2026.
+Now that we have built our function reproducing from our sample run of the 2014 data, we can now attempt to gather the data from seasons 2014 to 2026.
 
-```{r getting 2014-2025 season data}
+```{r getting 2014-2026 season data}
 #| eval: false
 
 # Clears past errors
@@ -390,7 +386,7 @@ head(all_f1_season_list, 10)
 
 ##### Saving Season Data
 
-After successfully gathering season data from 2014-2026, we can save it in a .`csv` file as we do not want to go through the hassle of making more requests to the server.
+After successfully extracting season data from 2014-2026, we can save it in a `csv` file as we do not want to go through the hassle of making more requests to the server.
 
 [**Note:**]{.underline} This is not the fully cleaned data, we are saving the raw data if it is necessary to redo the data cleaning process.
 
@@ -402,7 +398,7 @@ After successfully gathering season data from 2014-2026, we can save it in a .`c
 
 #### Qualifying Data
 
-Now that we have extracted raw season data, we can now do the process of extracting the qualifying data.
+Now that we have extracted raw season data, we can now proceed to extracting the qualifying data.
 
 ##### Building `get_qualifying_function` Function
 
@@ -456,6 +452,7 @@ nrow(test_2014_qualifying)
 ##### Getting 2014-2026 Qualifying Data
 
 ```{r getting raw qualifying data}
+#| output: false
 # Clears past errors
 clear_f1_cache()
 
@@ -493,6 +490,7 @@ all_f1_quali <- dplyr::bind_rows(qualifying_list)
 
 ```{r inspect data}
 #| echo: false
+#| output: false
 
 # Inspect Data
 # Does not show in HTML render but it is fine, we can hide it
@@ -502,7 +500,7 @@ head(all_f1_quali, 10)
 
 ##### Saving Qualifying Data
 
-After successfully gathering qualifying data from 2014-2026, we can save it in a .`csv` file as we do not want to go through the hassle of making more requests to the server.
+After successfully extracting qualifying data from 2014-2026, we can save it in a `csv` file as we do not want to go through the hassle of making more requests to the server.
 
 [**Note:**]{.underline} This is not the fully cleaned data, we are saving the raw data if it is necessary to redo the data cleaning process.
 
@@ -514,11 +512,9 @@ After successfully gathering qualifying data from 2014-2026, we can save it in a
 
 ### Data Cleaning
 
-It may be easier to test the data cleaning on one year first then create a function to do this process on the remaining dataset for the seasons and then a variable to contain all of the seasons. With the same procedure for the qualifying data.
+We will test the data cleaning steps on a single season first and then build a function to apply the same process to the rest of the dataset, repeating this procedure for the qualifying data.
 
-#### Season Data Clean Test Run
-
-We will use the 2014 season to do a test run on what we need to clean for the remaining seasons and build a function out of that to automate the process.
+#### 2014 Season Data Clean Test Run
 
 ```{r one season data cleaning}
 #| echo: false
@@ -567,7 +563,7 @@ glimpse(cleaned_2014_season_data)
 head(cleaned_2014_season_data, 10)
 ```
 
-With the 2014 season cleaned, we can reproduce this process in a function for all of the season data.
+With the 2014 season cleaned, we can start building a function to automate this.
 
 #### Building `clean_season_function` function
 
@@ -577,7 +573,7 @@ To identify the status to help assist with the `status` column, I have broken up
 -   incident
 -   finished
 
-For status, it would be very overwhelming for one to identify ALL of the issues or statuses as there are so many of them in Formula 1. Additionally, there are statuses that are "electrical", "electronics", "engine", "accident", "collision", "collision damage", to list a few. What this shows us that not only there repetitive labels and extensions of these labels, so with that we can categorize them into labels as mentioned above to make it easier to read.
+With so many statuses in Formula 1, trying to identify ALL of them would be overwhelming. For example, statuses such as"electrical", "electronics", "engine", "accident", "collision", "collision damage", show us that not only are there redundant extensions of these labels, but we can also group them into labels that are clear and unambiguous.
 
 **Note: This create a data limitation as it is grouping the status and will not give specifics to compare car issues.**
 
@@ -686,11 +682,9 @@ Since it is tedious to save these files one by one, we can use `purrr`'s functio
 # purrr::iwalk(data_list, ~ write_csv(.x, paste0(.y, ".csv")))
 ```
 
-#### Cleaning All Qualifying Data
-
 #### Qualifying Data Clean Test Run
 
-Similar to the seasons cleaning, it is the same procedure as before.
+We will follow the same procedure used for cleaning the seasons data.
 
 ```{r testing raw 2014 quali}
 #| echo: false
@@ -707,7 +701,7 @@ Notes for qualifying data cleaning:
 -   `driver_id` needed
 -   We need to join the data from our cleaned seasons data to match with the constructor for the driver for different years
 
-There are NULLS in our `q1_sec`, which means we need to consider the possibility for our other `q*_secs` columns in the rest of the data don't have NULL and we can convert to NAs and then numeric columns.
+There are `NULL` values in our `q1_sec`, we need to consider the possibility for our other `q*_secs` columns across the dataset also containing them, meaning we should covert any `NULL` values to `NA`'s before converting to numeric columns.
 
 ```{r data cleaning on 2014 qualifying}
 #| eval: false
@@ -724,9 +718,9 @@ qualifying_clean_2014 <- qualifying_raw_2014 %>%
 head(qualifying_clean_2014, 10)
 ```
 
-The test data clean worked and we have successfully gathered and converted the necessary columns for our data. Now we need to implement this in a function so we can replicate this for the rest of our columns.
+We have successfully gathered and converted the necessary columns from the data clean test run. Next we need to implement this in a reusable function so we can replicate this for process across the rest of our data.
 
-An issue that will occur for this cleaning process is that each year is unique and will require a left join, to make this task quicker, we can copy and paste the code for each year after calling the `clean_quali_function` followed by the joining procedure.
+Because each year is unique and will requires its own `left_join`, we can quickly apply this across the seasons by copying and pasting the code block for each season, calling the `clean_quali_function` followed by the joining step.
 
 #### Building `clean_quali_function` Function
 
@@ -889,9 +883,9 @@ In this part of the data preparation, we will need to hand code two csv files:
 -   `engines.csv`
 -   `eras.csv`
 
-The `engines.csv` file will have a table full of the constructors and who supplied their engine for each racing season.
+`engines.csv` will have a table full of the constructors and who supplied their engine for each racing season.
 
-The `eras.csv` will list the regulation era for the racing seasons.
+`eras.csv` will list the regulation era for the racing seasons.
 
 #### Creating `eras.csv` File
 
@@ -931,7 +925,7 @@ glimpse(eras)
 
 #### Creating `engine.csv` File
 
-[@statsf12014].
+To build `engine.csv`, we need to map the constructor's engine supplier for each season. [@statsf12014].
 
 ```{r reading in engines csv}
 #| echo: false
@@ -954,29 +948,41 @@ head(engines)
 glimpse(engines)
 ```
 
-### Data Cleaning Extended
+## Data Cleaning Extended
 
-#### Current Cleaned Dataset
+### Current Cleaned Datasets
 
-```{r reading in current cleaned season and quali}
+#### Season Data
+
+```{r viewing current cleaned season}
+#| echo: false
+
 current_clean_all_season <- read_csv("https://raw.githubusercontent.com/HaiderrX/CUNY-SPS-MSDS/refs/heads/main/DATA607/Projects/Final_Project/data/clean/seasons/all_seasons_cleaned.csv") |>
   rename(finish_position = position)
 
-current_clean_all_quali <- read_csv("https://raw.githubusercontent.com/HaiderrX/CUNY-SPS-MSDS/refs/heads/main/DATA607/Projects/Final_Project/data/clean/qualifying/all_qualifying_cleaned.csv") |>
-  rename(quali_position = position)
 
 head(current_clean_all_season)
 glimpse(current_clean_all_season)
+```
+
+#### Qualifying Data
+
+```{r viewing current cleaned quali}
+#| echo: false
+current_clean_all_quali <- read_csv("https://raw.githubusercontent.com/HaiderrX/CUNY-SPS-MSDS/refs/heads/main/DATA607/Projects/Final_Project/data/clean/qualifying/all_qualifying_cleaned.csv") |>
+  rename(quali_position = position)
+
 head(current_clean_all_quali)
 glimpse(current_clean_all_quali)
 ```
 
-With these two newly created csv files, we can do a left join on the already cleaned data files and include the `engine_supplier` and `regulation_era` for both the qualifying and season data.
+Using a `left_join`, we can join the current cleaned datasets followed by the `eras.csv` and `engines.csv`.
 
-#### Joining the Data
+### Joining the Data
+
+#### Combining Season and Qualifying Data
 
 ```{r combined quali and season}
-
 combined_season_and_quali <- current_clean_all_season %>%
   left_join(current_clean_all_quali, by = c("season", "round", "driver_id")) |>
   select(-constructor_id.y) |>
@@ -995,6 +1001,8 @@ head(combined_season_and_quali, 10)
 
 Now we need to do a join on the engines and era respectively
 
+#### `left_join` with `engines.csv`
+
 ```{r engines data combined}
 engines_combined <- combined_season_and_quali %>%
   left_join(engines, by = c("season", "constructor_id"))
@@ -1002,10 +1010,17 @@ engines_combined <- combined_season_and_quali %>%
 head(engines_combined, 10)
 ```
 
+#### `left_join` with `eras.csv`
+
 ```{r eras combined}
 final_table <- engines_combined %>%
   left_join(eras, by = c("season"))
+```
 
+#### Final Table Long Format Head
+
+```{r final table long view}
+#| echo: false
 head(final_table, 10)
 ```
 
@@ -1017,15 +1032,17 @@ head(final_table, 10)
 #write_csv(final_table, "final_table_long.csv")
 ```
 
-Alas, we have our full dataset, `final_table`.
+Alas, we have our dataset, `final_table`.
 
-But, we forgot the most important thing! Formula 1, there are 2 drivers per team (on rare occasions 3 or more due to mid-season replacements). So we need to figure out a way to pair team members per season.
+But, we forgot the most important thing! Formula 1, there are 2 drivers per team, on rare occasions 3 or more due to mid-season replacements [@f1regulations2026]. So we need to pair team members per season.
 
-With this issue, we can treat `final_table` as a stacked data with both teammates as separate rows rather than both being one entry.
+With that, we can treat `final_table` as a long data table format with both teammates as separate rows.
 
-#### Teammate Pairing
+### Teammate Pairing
 
-We will build a function that allows us to differentiate driver A and driver B.
+#### Building `make_pairs` Function
+
+We can build a function that allows us to differentiate driver A and driver B.
 
 [**Note:**]{.underline} the difference will always be A minus B.
 
@@ -1054,7 +1071,12 @@ make_pairs <- function(df) {
 teammate_pairs <- make_pairs(eligible)
 teammate_pairs_all <- make_pairs(final_table)
 all_seasons_cleaned_final <- teammate_pairs_all
+```
 
+#### Final Table Wide Format Head
+
+```{r viewing wide format final table}
+#| echo: false
 head(all_seasons_cleaned_final)
 ```
 
@@ -1065,15 +1087,11 @@ head(all_seasons_cleaned_final)
 #write.csv(all_seasons_cleaned_final, "final_table_wide.csv", row.names = FALSE)
 ```
 
-With that, we have finally processed our dataset.
+With that, we have finally processed our dataset: `all_seasons_cleaned_final`
 
--   `all_seasons_cleaned_final`
+If necessary, we can analyze a season's dataset if anything interesting appears.
 
-If it is necessary, we can analyze a season's dataset if anything interesting appears.
-
-### Data Dictionary
-
-Now that we have the dataset we want to work with, we can proceed to answer the question we are interested in.
+## Data Dictionary
 
 ```{r read in the final data}
 #| echo: false
@@ -1118,7 +1136,7 @@ Before anything, let us explore what this data has to offer us visually.
 
 ### Constructors Per Season
 
-With this visual, we will be able to see what constructors have been in F1 from the start to the end of our dataset.
+With this visual, we will be able to see which constructors have been in Formula 1 for each season across our dataset.
 
 ```{r construcor per season}
 #| echo: false
@@ -1653,7 +1671,7 @@ plot_ly(
   )
 ```
 
-Now that we have set the stage on who the drivers are, what teams are in the data we can work with, we can start comparing drivers per team throughout the seasons.
+Now that we have set the stage on who the drivers are, what teams are included in dataset, we can start comparing drivers per team throughout the seasons.
 
 ### Driver A vs Driver B Net Points
 
@@ -1996,7 +2014,7 @@ As stated in the previous plot, the four constructors, Ferrari, Mercedes, Red Bu
 
 ### Team Pair Analysis
 
-In this segment of the analysis, we want to specifically compare across season if one driver beat the other more often than a fair coin would predict.
+In this segment of the analysis, we want to specifically compare across seasons if one driver beat the other more often than a fair coin would predict.
 
 What this means is that we want to create a table with the following:
 
@@ -2131,16 +2149,16 @@ obs_mean_winner_share <- mean(pairing_seasons_final$winner_share)
 # Printing Results
 cat("Observed Winner Share Mean:", obs_mean_winner_share, "\n")
 cat("Empirical p-value (null >= observed):", mean(n_mean_winner_shares >= obs_mean_winner_share), "\n")
-cat("Simulated 5 Number Summary: \n")
+cat("Simulated 5 Number Summary:", "\n")
 print(summary(n_mean_winner_shares))
 cat("p-value:", 1/n_sims)
 ```
 
-To test if there is a gap between luck and reality in Formula 1, using the binomial test to draw 10,000 simulations pretending that each race was 50/50 between both drivers. To begin, simulating 10,000 seasons with 16 races gave a mean of 0.5995063, showing that even under pure luck in a 16-race sample, the winner share averages around 0.60.
+To test if there is a gap between luck and reality in Formula 1, using the binomial test to draw 10,000 simulations pretending that each race was 50/50 between both drivers. To begin, simulating 10,000 seasons with 16 races gave a mean of $0.5995063$, showing that even under pure luck in a 16-race sample, the winner share averages around $0.60$.
 
-Adding onto the 50/50 binomial test across all pairings returned a pure-luck mean of 0.6006, which is close to the 16-race benchmark.
+Adding onto the 50/50 binomial test across all pairings returned a pure-luck mean of $0.6006$, which is close to the 16-race benchmark.
 
-Comparing that to reality, the observed mean is 0.672871, which is roughly 0.071 points higher than the simulated average for pure luck.
+Comparing that to reality, the observed mean is $0.672871$, which is roughly $0.072$ points higher than the simulated average for pure luck.
 
 However reality is not just "pure luck" or pure driver skill, factors such as mid-season upgrades that favor one side, strategy changes, or team orders. This comparison highlights the gap between an unassisted 50/50 luck baseline and real-world F1 racing where non-random factors come into play.
 
@@ -2196,11 +2214,11 @@ all_seasons_cleaned_final %>%
   summarise(max_pts = max(points_A))
 ```
 
-In 2014, we see that the maximum points you can get in a season was 50, that's because of the controversial double points system in the Abu Dhabi Grand Prix (Benson). For the rest of the 2014 season, the maximum of points you can get was 25 as opposed to 26 or 50.
+In 2014, we see that the maximum points you can get in a season was 50, that's because of the controversial double points system in the Abu Dhabi Grand Prix [@benson2014]. For the rest of the 2014 season, the maximum of points you can get was 25 as opposed to 26 or 50.
 
-For seasons 2019-2024, we see 26 points than the 25 as a maximum number of points during a grand prix racing weekend why is that? Due to Formula 1 reinstating the fastest lap rule in 2019. With fan desire for unpredictable moments and excitement in F1 races, the FIA World Motor Sport Council had approved of reinstating the fastest lap point rule in early 2019 (Racemate). Within these seasons, if a racer finished in the top 10 with the fastest lap time for that race weekend, they would earn an extra point, which is why we see 26 points instead of 25 [@keithprowse2026].
+For seasons 2019-2024, we see the maximum points is 26 rather than 25, why is that? Due to Formula 1 reinstating the fastest lap rule in 2019. With fan desire for unpredictable moments and excitement in F1 races, the FIA World Motor Sport Council had approved of reinstating the fastest lap point rule in early 2019 [@racemate2025]. Within these seasons, if a racer finished in the top 10 with the fastest lap time for that race weekend, they would earn an extra point[@keithprowse2026].
 
-What we can do to prep the data for our model is to simply half the points of that one grand prix so it is does not inflate the model.
+What we can do to prep the data for our model is to simply half the points of the Abu Dhabi Grand Prix so it is does not inflate the model.
 
 #### Halving Points
 
@@ -2216,7 +2234,7 @@ all_seasons_cleaned_final %>%
   select(season, round, driver_id_A, points_A, driver_id_B, points_B)
 ```
 
-However, for a mixed model we don't need `all_seasons_cleaned_final`, as this variable holds both drivers in the same row. What we need is a table that has a single driver for a single row. Which we have saved as our `final_table` as it has double the rows than in `all_seasons_cleaned_final`.
+However, for a mixed model we don't need `all_seasons_cleaned_final`, as this table holds both drivers in the same row. What we need is a table that has a single driver for a single row, which we have saved as `final_table`.
 
 #### Using Correct DataFrame For Model
 
@@ -2260,13 +2278,13 @@ Lets simplify the summary of what the model is telling us.
 
 There are 5611 entries, with 133 groups of `constructor_season` and 65 `driver_id` groups.
 
-We can see that the average driver scores 4.3909 points per race, however there are other factors that pushes a drivers score high or low from there.
+We can see that the average driver scores $4.3909$ points per race, however there are other factors that pushes a drivers score high or low from there.
 
--   `constructor_season` (***variance: 20.41, 44.9% of the total variation)*** Which means that depending on your team for that season, it shifts a driver's points around 4.5 points per race
--   `driver_id` ***(variance 3.09, 6.8% of the total variation)*** which is the lowest of these factors, but whoever is operating a vehicle still plays a meaningful role in earning points for themselves and the team shifting scores roughly 1.7 points per race.
--   `Residual`: ***(variance: 21.91. 48.3% of the total variation)*** This represents the unpredictability in a F1 grand prix race such as mechanical issues, incidental issues, or the points system where the top 10 would get points and from 11th place and lower would get 0, which affects the scores around 4.7 points on any given racing weekend.
+-   `constructor_season` (variance: $20.41$, $44.9\%$ of the total variation) Which means that depending on your team for that season, it shifts a driver's points around 4.5 points per race
+-   `driver_id` (variance $3.09$, $6.8\%$ of the total variation) which is the lowest of these factors, but whoever is operating a vehicle still plays a meaningful role in earning points for themselves and the team shifting scores roughly 1.7 points per race.
+-   `Residual`: (variance: $21.91$. $48.3\%$ of the total variation) This represents the unpredictability in a F1 grand prix race such as mechanical issues, incidental issues, or the points system where the top 10 would get points and from 11th place and lower would get 0, which affects the scores around 4.7 points on any given racing weekend.
 
-Because the car having a major variation than the driver, it tells us that drivers such as Max Verstappen, Lewis Hamilton, or Charles Leclerc, depend on the car's technology and team operations. These things carry more weight in a F1 race than a driver's identity alone.
+Because the car having a major variation, it tells us that drivers such as Max Verstappen, Lewis Hamilton, or Charles Leclerc, depend on the car's technology and team operations. These things carry more weight in a F1 race than a driver's identity alone.
 
 However the car is not "everything" in F1 as anyone can get in a crash or any unpredictable event such as a car crash, incidents, or unexpected weather that can cause a change in strategy explained by the `residuals`.
 
@@ -2301,7 +2319,7 @@ With this Repeated Measures of Analysis of Variance summary, we will see how muc
 ranova(first_model)
 ```
 
-To break this table down, we can see that the baseline model, `<none>`, starts at 33841. But when we add `driver_id` to the model, it jumps by 367 points, and then adding `constructor_season`, it jumps by 1,279 points. Which tells us if we were to drop both random effects, it would damage how significant the results of the variation from the model.
+To break this table down, we can see that the baseline model, `<none>`, starts at $33841$. But when we add `driver_id` to the model, it jumps by $367$ points, and then adding `constructor_season`, it jumps by $1,279$ points. Which tells us if we were to drop both random effects, it would damage how significant the results of the variation from the model.
 
 ### Second Mixed Model
 
@@ -2368,11 +2386,11 @@ summary(filtered_model)
 
 Dropping mechanical DNF status races has improved the variation for the random effects.
 
--   `constructor_season` (variance: 24.067, 50.9% of the total variation). The difference between this and the first one is by 6.0 percent! Without any mechanical statuses in a race, we can see that in an ideal setting if there are no mechanical issues in any of the cars, it will affect a driver's points by 4.9 points per race.
+-   `constructor_season` (variance: $24.067$, $50.9\%$ of the total variation). The difference between this and the first one is by $6.0\%$! Without any mechanical statuses in a race, we can see that in an ideal setting if there are no mechanical issues in any of the cars, it will affect a driver's points by 4.9 points per race.
 
--   `driver_id` (variance: 3.208, 6.8% of the total variation). This has remained the same in comparison to the first model's variation.
+-   `driver_id` (variance: $3.208$, $6.8\%$ of the total variation). This has remained the same in comparison to the first model's variation.
 
--   `Residual` (variance: 21.913, 48.3% of the total variation). This has remained the same in comparison to the first models' variation.
+-   `Residual` (variance: $21.913$, $48.3\%$ of the total variation). This has remained the same in comparison to the first models' variation.
 
 ### Variance Share Table 3
 
@@ -2399,7 +2417,7 @@ vc_shares_3
 ranova(filtered_model)
 ```
 
-We can see how much of a jump the LRT scores have from the baseline to the `constructor_sesaon` without any mechanical issues, 386.96 and 1782.23 respectively. But in Formula 1, this is only a fantasy as mechanical issues are inevitably going to happen.
+We can see how much of a jump the LRT scores have from the baseline to the `constructor_sesaon` without any mechanical issues, $386.96$ and $1782.23$ respectively. But in Formula 1, this is only a fantasy as mechanical issues are inevitably going to happen.
 
 ### Ranking Driver Effects Table
 
@@ -2545,7 +2563,7 @@ p_points <- ggplot(model_data, aes(x = points)) +
 p_seasons + p_points + plot_layout(widths = c(1.2, 1))
 ```
 
-We can see that there is a long tail on 0 points that is because only the top 10 can score points in F1 racing.
+We can see that there is a long bar on 0 points that is because only the top 10 can score points in F1 racing.
 
 ## Team Switch Analysis
 
@@ -2754,7 +2772,7 @@ stint_compare %>%
   select(driver_full_name, early_team, early_races, early_gap, late_team, late_races, late_gap, same_sign)
 ```
 
-With a correlation score of 0.11, it is clear that this is a weak correlation telling us that early and late gaps are almost unrelated to each other.
+With a correlation score of 0.12, it is clear that this is a weak correlation telling us that early and late gaps are almost unrelated to each other.
 
 ### Lewis Hamilton Case Study
 
@@ -2772,7 +2790,7 @@ In the case of Lewis Hamilton, given the large sample size difference between hi
 
 ### Statistical Analysis
 
-Testing a 50% random outcome for both driver resulted in a deviation of 6.7% from pure chance. This demonstrates even in an ideal race, Formula 1 races are heavily shaped by factors such as mechanical reliability, strategy calls, or shifting weather, preventing predictable results every weekend.
+Testing a 50% random outcome for both driver resulted in a deviation of 7.3% from pure chance. This demonstrates even in an ideal race, Formula 1 races are heavily shaped by factors such as mechanical reliability, strategy calls, or shifting weather, preventing predictable results every weekend.
 
 ### Mixed Modeling
 
@@ -2784,7 +2802,7 @@ This team switch analysis does not provide statistically conclusive proof that a
 
 ## Conclusion
 
-Across the 2014-2026 Formula 1 era, race outcomes are influenced by the dominant constructor car, measurable driver skill, and race uncertainty. While car performance remains the primary driver of points and unpredictable race conditions keep outcome within 6.7% of a chance, placing all 64 drivers on an equal-car scale shows that 21 drivers perform above average, led by Max Verstappen. Although the 24 driver team switch analysis is statistically inconclusive due to small sample sizes, shifting teammate benchmarks, and adaptation effects, as seen in Lewis Hamilton's move from Mercedes to Ferrari, the combined modeling results show that individual driver talent remains a distinct factor alongside machinery in determining Formula 1 performance.
+Across the 2014-2026 Formula 1 era, race outcomes are influenced by the dominant constructor car, measurable driver skill, and race uncertainty. While car performance remains the primary driver of points and unpredictable race conditions keep outcome within 7.3% of a chance, placing all 64 drivers on an equal-car scale shows that 21 drivers perform above average, led by Max Verstappen. Although the 24 driver team switch analysis is statistically inconclusive due to small sample sizes, shifting teammate benchmarks, and adaptation effects, as seen in Lewis Hamilton's move from Mercedes to Ferrari, the combined modeling results show that individual driver talent remains a distinct factor alongside machinery in determining Formula 1 performance.
 
 ## References
 
