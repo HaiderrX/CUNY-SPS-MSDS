@@ -1,0 +1,318 @@
+---
+title: "California Housing: Getting to Know the Data"
+format:
+  html:
+    toc: true
+execute:
+  echo: true
+editor: 
+  markdown: 
+    wrap: 72
+---
+
+# Introduction
+
+In this document, we will explore the California Housing data in R
+before building regression models. We will begin by importing the data,
+checking its structure, and identifying missing values. We will use
+those checks to guide the next analysis steps rather than assume in
+advance what needs to be done.
+
+The `mlr3` package provides this dataset as a regression task. It
+contains 20,640 observations, nine predictors, and the outcome
+`median_house_value`. One predictor, `ocean_proximity`, is categorical.
+See the [official `mlr3` dataset
+documentation](https://mlr3.mlr-org.com/reference/california_housing.html)
+for details and its [source
+dataset](https://www.kaggle.com/datasets/camnugent/california-housing-prices).
+
+If you do not have `mlr3` installed yet, run `install.packages("mlr3")`
+once in the R Console before rendering this document.
+
+## Import the data
+
+The task object stores information about the regression problem. We
+extract its observations and convert them to a regular data frame for
+exploration.
+
+```{r}
+# Load the California Housing regression task from mlr3.
+housing_task <- mlr3::tsk("california_housing")
+
+# Convert the task's observations to a base R data frame for inspection.
+california_housing <- housing_task$data() |>
+  as.data.frame()
+```
+
+## First look
+
+First, check the number of rows and columns, the variable names, and a
+few example observations. This confirms what was imported before we
+summarize individual variables.
+
+```{r}
+# Check the data dimensions and available variable names.
+dim(california_housing)
+names(california_housing)
+
+# Preview the first few observations without printing the entire data frame.
+head(california_housing)
+```
+
+## Column types and missing values
+
+The next table reports each variable's R class and missing-value count.
+We will use this to decide what additional exploration or preparation is
+needed.
+
+```{r}
+# Summarize the type and missingness of each imported variable.
+data.frame(
+  variable = names(california_housing),
+  type = vapply(
+    california_housing,
+    function(x) class(x)[1],
+    character(1)
+  ),
+  missing = vapply(
+    california_housing,
+    function(x) sum(is.na(x)),
+    integer(1)
+  )
+)
+```
+
+We will review these results together before looking more closely at
+variable distributions or preparing data for regression.\
+\
+
+## Category counts
+
+The table shows the number of observations in each `ocean_proximity`
+category, including any missing values.
+
+```{r}
+# Count observations at each level of ocean_proximity.
+table(california_housing$ocean_proximity, useNA = "ifany")
+```
+
+## Numeric summaries
+
+This summary covers the remaining numeric variables, including the
+outcome. It reports the minimum, quartiles, median, mean, maximum, and
+any missing values.
+
+```{r}
+# Summarize all numeric columns while excluding the categorical factor.
+summary(california_housing[vapply(california_housing, is.numeric, logical(1))])
+```
+
+## Data Prep, Missing values, EDA
+
+```{r}
+# Remove rows with missing values and report the resulting sample size.
+california_housing_clean <- tidyr::drop_na(california_housing)
+
+data.frame(
+  rows_before = nrow(california_housing),
+  rows_after = nrow(california_housing_clean),
+  rows_removed = nrow(california_housing) - nrow(california_housing_clean)
+)
+```
+
+`ocean_proximity` is categorical, so use dummy variables rather than
+assigning arbitrary integer codes to its levels. We will prepare this
+recipe on the training data after making the train/test split.
+
+```{r}
+# Specify one-hot encoding for categorical predictors in the regression recipe.
+california_housing_recipe <- recipes::recipe(
+  median_house_value ~ ., 
+  data = california_housing_clean
+) |>
+  recipes::step_dummy(recipes::all_nominal_predictors())
+```
+
+### Numeric distributions
+
+Plot the numeric variables in separate panels. Each panel uses its own
+x-axis scale so the shape of each distribution is visible.
+
+```{r}
+# Reshape numeric columns so they can share a faceted histogram display.
+numeric_long <- tidyr::pivot_longer(
+  california_housing_clean,
+  cols = tidyselect::where(is.numeric),
+  names_to = "variable",
+  values_to = "value"
+)
+
+ggplot2::ggplot(numeric_long, ggplot2::aes(x = value)) +
+  ggplot2::geom_histogram(bins = 30) +
+  ggplot2::facet_wrap(ggplot2::vars(variable), scales = "free")
+```
+
+### Correlations among numeric predictors
+
+This correlation heatmap excludes the outcome and categorical predictor.
+It helps identify pairs of numeric predictors that may be collinear.
+
+```{r}
+# Calculate pairwise correlations among numeric predictors only.
+correlation_matrix <- california_housing_clean |>
+  dplyr::select(tidyselect::where(is.numeric), -median_house_value) |>
+  stats::cor()
+
+# Reshape the correlation matrix into a form suitable for ggplot2.
+correlation_long <- as.data.frame(as.table(correlation_matrix))
+names(correlation_long) <- c("predictor_1", "predictor_2", "correlation")
+
+ggplot2::ggplot(
+  correlation_long,
+  ggplot2::aes(x = predictor_1, y = predictor_2, fill = correlation)
+) +
+  ggplot2::geom_tile() +
+  ggplot2::scale_fill_gradient2(limits = c(-1, 1), midpoint = 0) +
+  ggplot2::coord_equal() +
+  ggplot2::labs(x = NULL, y = NULL, fill = "Correlation") +
+  ggplot2::theme(axis.text.x = ggplot2::element_text(angle = 45, hjust = 1))
+
+```
+
+## Modeling
+
+We will inspect a linear-model summary, then compare three random
+forests with maximum tree depths of 5, 10, and 15. The forest models use
+the same five folds and metrics; we will extend the linear-model
+comparison together.
+
+The earlier plots used all observations, so treat them as exploratory.
+From this point on, model development uses the training data only; the
+test data stays untouched until a final model is chosen.
+
+### Split the data and set evaluation metrics
+
+We reserve 20% of the cleaned data as a test set and use the remaining
+80% for model development. RMSE is the primary metric; R-squared is a
+secondary summary.
+
+```{r}
+library(tidymodels)
+
+# Class prompt: Which column is the outcome, and which columns are predictors?
+set.seed(4731)
+housing_split <- initial_split(california_housing_clean, prop = 0.8)
+housing_train <- training(housing_split)
+housing_test <- testing(housing_split)
+housing_folds <- vfold_cv(housing_train, v = 5)
+housing_metrics <- metric_set(rmse, rsq)
+
+# Class prompt: Why keep housing_test untouched until final evaluation?
+```
+
+### Fit and inspect the linear model
+
+Base R's `lm()` handles the categorical predictor as a factor. Its
+summary reports coefficient estimates, uncertainty, and in-sample fit
+statistics.
+
+```{r}
+# Class prompt: How should we interpret an ocean-proximity coefficient?
+linear_model <- stats::lm(median_house_value ~ ., data = housing_train)
+summary(linear_model)
+```
+
+### Prepare the random-forest recipe
+
+The ranger engine can use the factor predictor directly, so no dummy
+encoding is needed for these forest models.
+
+```{r}
+forest_recipe <- recipe(median_house_value ~ ., data = housing_train)
+```
+
+### Random forest: maximum depth 5
+
+```{r}
+#| label: forest-depth-5
+#| cache: true
+
+# Class prompt: How does a depth-5 forest perform?
+forest_5_spec <- rand_forest(mode = "regression", trees = 500) |>
+  set_engine("ranger", max.depth = 5)
+forest_5_workflow <- workflow() |>
+  add_recipe(forest_recipe) |>
+  add_model(forest_5_spec)
+forest_5_cv <- fit_resamples(
+  forest_5_workflow, resamples = housing_folds, metrics = housing_metrics
+)
+```
+
+### Random forest: maximum depth 10
+
+```{r}
+#| label: forest-depth-10
+#| cache: true
+
+# Class prompt: What changes compared with maximum depth 5?
+forest_10_spec <- rand_forest(mode = "regression", trees = 500) |>
+  set_engine("ranger", max.depth = 10)
+forest_10_workflow <- workflow() |>
+  add_recipe(forest_recipe) |>
+  add_model(forest_10_spec)
+forest_10_cv <- fit_resamples(
+  forest_10_workflow, resamples = housing_folds, metrics = housing_metrics
+)
+```
+
+### Random forest: maximum depth 15
+
+```{r}
+#| label: forest-depth-15
+#| cache: true
+
+# Class prompt: Does the deeper forest improve both metrics?
+forest_15_spec <- rand_forest(mode = "regression", trees = 500) |>
+  set_engine("ranger", max.depth = 15)
+forest_15_workflow <- workflow() |>
+  add_recipe(forest_recipe) |>
+  add_model(forest_15_spec)
+forest_15_cv <- fit_resamples(
+  forest_15_workflow, resamples = housing_folds, metrics = housing_metrics
+)
+```
+
+### Store the forest results in a matrix
+
+Each row is a depth setting; the columns contain mean five-fold RMSE and
+R-squared.
+
+```{r}
+forest_cv_scores <- function(results) {
+  metric_results <- collect_metrics(results)
+  c(
+    RMSE = metric_results$mean[metric_results$.metric == "rmse"],
+    R_squared = metric_results$mean[metric_results$.metric == "rsq"]
+  )
+}
+
+forest_results_matrix <- rbind(
+  depth_5 = forest_cv_scores(forest_5_cv),
+  depth_10 = forest_cv_scores(forest_10_cv),
+  depth_15 = forest_cv_scores(forest_15_cv)
+)
+forest_results_matrix
+```
+
+### Extend the comparison together
+
+Use the same folds and metrics to evaluate the linear model before
+comparing its cross-validated results with the three forests.
+
+```{r}
+#Class prompt  for instructions
+```
+
+```{r}
+
+```

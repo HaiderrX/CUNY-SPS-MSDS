@@ -1,0 +1,464 @@
+---
+title: " Data 607 - Recommender Systems introduction."
+author: "Darwhin Gomez"
+format:
+  revealjs:
+    theme: simple
+    slide-number: true
+    transition: fade
+    embed-resources: true
+    code-fold: false
+execute:
+  echo: false
+  warning: false
+  message: false
+---
+
+```{=html}
+<style>
+.reveal h1 {
+  font-size: 1.75em;
+}
+
+.reveal h2 {
+  font-size: 1.22em;
+}
+
+.reveal .slides section p,
+.reveal .slides section li {
+  font-size: 0.85em;
+}
+
+.reveal .slides section table {
+  font-size: 0.75em;
+}
+
+.reveal .slides section.algorithm-table table {
+  font-size: 0.65em;
+}
+</style>
+```
+
+```{r}
+#| label: setup
+#| include: false
+library(tidyverse)
+```
+
+## The recommendation question
+
+A recommender system helps answer:
+
+> Which items should we show this person next?
+
+Examples:
+
+- movies for a viewer
+- products for a shopper
+- courses for a student
+
+The goal is usually a ranked list, not a single "correct" answer.
+
+::: notes
+Keep the emphasis on ranking. A useful suggestion depends on the person, the available items, and the moment.
+:::
+
+## What data do recommenders use?
+
+**Explicit feedback**
+
+- star ratings
+- likes and dislikes
+- survey choices
+
+**Implicit feedback**
+
+- clicks
+- purchases
+- views or listening time
+
+No interaction normally means unknown, not disliked.
+
+::: notes
+A user may not have seen an item. Do not treat a missing rating as a zero rating.
+:::
+
+## A 10 x 10 movie-rating matrix
+
+Each row is a user. Each column is a movie. We randomly hide 25 of the 100 ratings, so `NA` means a rating is unknown.
+
+```{r}
+#| label: rating-matrix
+ratings_10x10 <- matrix(
+  c(
+    5, 5, 4, 5, 1, 1, 2, 2, 3, 2,
+    4, 5, 5, 4, 1, 2, 1, 3, 2, 2,
+    5, 4, 5, 5, 2, 1, 1, 2, 2, 3,
+    1, 2, 1, 2, 5, 5, 4, 3, 2, 2,
+    2, 1, 2, 1, 4, 5, 5, 2, 3, 2,
+    1, 1, 2, 2, 5, 4, 5, 2, 2, 3,
+    2, 3, 2, 2, 1, 1, 2, 5, 5, 4,
+    3, 2, 2, 3, 2, 1, 1, 4, 5, 5,
+    5, 4, 5, 4, 1, 1, 2, 5, 4, 5,
+    4, 5, 4, 5, 1, 2, 1, 4, 5, 4
+  ),
+  nrow = 10,
+  byrow = TRUE,
+  dimnames = list(
+    User = c("Alice", "Bob", "Charlie", "Dana", "Evan",
+             "Fiona", "George", "Hannah", "Ian", "Julia"),
+    Movie = c("Star Wars", "The Matrix", "Inception", "Interstellar",
+              "The Notebook", "Pride & Prejudice", "La La Land",
+              "Superbad", "The Hangover", "Step Brothers")
+  )
+)
+
+set.seed(607)
+ratings_10x10[sample(length(ratings_10x10), size = 25)] <- NA_real_
+
+ratings_tbl <- as_tibble(ratings_10x10, rownames = "user")
+
+tibble(
+  total_ratings = length(ratings_10x10),
+  missing_ratings = sum(is.na(ratings_10x10)),
+  observed_ratings = sum(!is.na(ratings_10x10))
+)
+
+ratings_tbl |>
+  select(user, `Star Wars`, `The Matrix`, Inception, Interstellar) |>
+  slice_head(n = 4)
+```
+
+::: notes
+The matrix begins with 100 ratings. The sample call hides exactly 25 values, leaving 75 observed ratings. Most real recommender matrices are much larger and much sparser. The missing cells motivate the algorithms.
+:::
+
+## Where this data starts: an interaction log
+
+Production data often starts in long form, with one row per event.
+
+```{r}
+#| label: interaction-log
+rating_events <- ratings_tbl |>
+  pivot_longer(-user, names_to = "movie", values_to = "rating") |>
+  filter(!is.na(rating))
+
+rating_events |>
+  slice_head(n = 6)
+```
+
+This format records who did what with which item.
+
+::: notes
+An event log can include a timestamp, device, search query, position on screen, and other context. The recommender pipeline chooses which events become signals.
+:::
+
+## `recommenderlab`: R toolkit for recommenders
+
+`recommenderlab` is an R toolkit for building and evaluating recommenders from sparse user-item data.
+
+Use it to:
+
+- represent numeric ratings and 0/1 interactions
+- fit UBCF, IBCF, SVD, ALS, popularity, and hybrid models
+- make Top-N lists with `predict()`
+- evaluate models with `evaluationScheme()` and `evaluate()`
+
+Start a model with `Recommender()`.
+
+[GitHub tutorial and examples](https://github.com/mhahsler/recommenderlab/blob/master/README.Rmd)
+
+::: notes
+The official GitHub README introduces recommenderlab as infrastructure for developing and evaluating collaborative-filtering recommenders. It covers sparse user-item matrices, rating and unary data, supported algorithms, training with Recommender(), Top-N prediction with predict(), and evaluation with cross-validation. The current deck does not run recommenderlab because the installed R version is older than the package's current source requirement.
+:::
+
+## Explicit ratings: `realRatingMatrix`
+
+`recommenderlab` uses `realRatingMatrix` for sparse numeric feedback.
+
+- rows are users
+- columns are movies
+- values can be ratings from 1 to 5
+- `NA` means no score was recorded
+
+Here is the actual teaching dataset used in this deck:
+
+```{r}
+#| label: explicit-rating-head
+#| echo: false
+ratings_tbl |>
+  select(user, `Star Wars`, `The Matrix`, Inception, Interstellar) |>
+  slice_head(n = 6)
+```
+
+::: notes
+The displayed table comes from the synthetic ratings_tbl object created earlier in the deck. It is a readable preview of the sparse user-movie structure used by realRatingMatrix. The current recommenderlab source requires R 4.5.0, while this local render uses R 4.4.2.
+:::
+
+## Unary interactions: `binaryRatingMatrix`
+
+Clicks, views, purchases, and saves often become a binary matrix.
+
+```{r}
+#| label: binary-interactions
+ratings_tbl |>
+  select(user, `Star Wars`, `The Matrix`, Inception, Interstellar) |>
+  mutate(across(-user, ~ if_else(is.na(.x), 0L, 1L))) |>
+  slice_head(n = 6)
+```
+
+`1` means an interaction was recorded. `0` means no interaction was recorded, not necessarily dislike.
+
+::: notes
+recommenderlab supports unary 0-1 data as binaryRatingMatrix objects. The R output on this slide turns observed ratings into a simple interaction flag. In practice, watching a movie to completion might receive more confidence than a brief preview.
+:::
+
+## Collaborative filtering
+
+Collaborative filtering learns from patterns in user behavior or optional ratings.
+
+Two common strategies:
+
+- **User-user:** find people with similar tastes.
+- **Item-item:** find items that receive similar reactions.
+
+Then use nearby users or items to suggest something unobserved.
+
+::: notes
+This idea comes from early collaborative-filtering systems such as GroupLens. It does not require detailed descriptions of each item.
+:::
+
+## User-user recommendation
+
+For Alice, a user-user method would:
+
+1.  compare Alice's movie ratings with users who rated some of the same movies
+2.  identify users with similar rating patterns
+3.  look at movies those users liked that Alice has not rated
+4.  rank those unseen movies
+
+The key question is: **whose ratings should influence Alice's list?**
+
+::: notes
+Similarity needs shared evidence. Two users who agree on one movie are less convincing neighbors than users who agree on many movies.
+:::
+
+## Similarity: two neighbors and a weighted prediction
+
+Alice has no rating for `Interstellar`. We find users with positive similarity who rated it.
+
+```{r}
+#| label: similarity-example
+target_movie <- "Interstellar"
+alice_ratings <- ratings_10x10["Alice", ]
+
+similarity_row <- function(user) {
+  candidate <- ratings_10x10[user, ]
+  shared <- !is.na(alice_ratings) & !is.na(candidate)
+
+  tibble(
+    user = user,
+    shared_ratings = sum(shared),
+    similarity = cor(alice_ratings[shared], candidate[shared]),
+    target_rating = candidate[target_movie]
+  )
+}
+
+neighbors <- map_dfr(
+  setdiff(rownames(ratings_10x10), "Alice"),
+  similarity_row
+) |>
+  filter(!is.na(target_rating), shared_ratings >= 3, similarity > 0) |>
+  arrange(desc(similarity))
+
+predicted_rating <- weighted.mean(
+  neighbors$target_rating,
+  w = neighbors$similarity
+)
+
+bind_rows(
+  neighbors,
+  tibble(
+    user = "weighted prediction",
+    shared_ratings = NA_integer_,
+    similarity = NA_real_,
+    target_rating = predicted_rating
+  )
+)
+```
+
+More similar users receive more weight in the predicted rating.
+
+This is a **from-scratch teaching calculation**. In `recommenderlab`, we can train a user-based collaborative-filtering model, then request a Top 5 recommendation list.
+
+::: notes
+This is a simplified user-based collaborative-filtering calculation. It exposes the similarity and weighting mechanics. In normal package use, Recommender(train, method = "UBCF") fits the user-based model and predict(model, newdata, n = 5) produces a Top-N list. The current local R version cannot run the current recommenderlab source, so the manual calculation above remains the executed example. Production systems also require safeguards for small overlap and negative similarities.
+:::
+
+## Item-item recommendation
+
+Item-item methods reverse the question.
+
+For a movie Alice has not rated:
+
+1.  find movies that tend to receive similar ratings
+2.  identify which of those movies Alice rated highly
+3.  recommend the unseen movie when the evidence is strong
+
+This can support a clear explanation: "Because you liked these movies."
+
+::: notes
+Item-item methods often work well when item relationships are more stable than individual users' short-term behavior.
+:::
+
+## Matrix factorization: the intuition
+
+Matrix factorization gives each user and each item a short list of learned numbers.
+
+- A user vector represents preferences.
+- An item vector represents characteristics.
+- Multiplying matching positions and adding them produces a compatibility score.
+
+The vectors are learned from many observed interactions.
+
+::: notes
+Do not assign a fixed human meaning to each learned position. They are latent factors and may mix several patterns.
+:::
+
+## Matrix factorization: score and rank movies
+
+This synthetic user has three learned preferences. Each movie has three learned characteristics.
+
+```{r}
+#| label: factor-score
+user_profile <- c(1.2, -0.3, 0.7)
+
+movie_profiles <- tribble(
+  ~movie, ~factor_1, ~factor_2, ~factor_3,
+  "Star Wars", 0.8, 0.4, 0.6,
+  "The Matrix", 0.9, -0.7, -0.2,
+  "Interstellar", 0.2, 1.0, 0.5
+)
+
+movie_profiles |>
+  mutate(
+    score = as.vector(
+      as.matrix(pick(factor_1:factor_3)) %*% user_profile
+    )
+  ) |>
+  arrange(desc(score)) |>
+  mutate(rank = row_number())
+```
+
+The highest score becomes the first candidate for recommendation.
+
+::: notes
+The score is a dot product: matching positions are multiplied and added. A real model learns the profile values from many user-item interactions, then ranks all unseen candidate movies by their scores.
+:::
+
+## Content-based and hybrid systems
+
+**Content-based:** recommend items with features similar to items a user liked.
+
+Movie features might include genre, cast, director, keywords, and release year.
+
+**Hybrid:** combine collaborative signals with item features.
+
+Hybrid systems can help when a new movie has metadata but little user feedback.
+
+::: notes
+Content features help with new items. Collaborative signals can capture patterns that metadata misses. Combining them is common.
+:::
+
+## Retrieval and ranking
+
+Large catalogs often use two stages.
+
+1.  **Retrieval** quickly selects a manageable candidate set.
+2.  **Ranking** uses richer information to sort those candidates.
+3.  **Re-ranking** can increase diversity, freshness, or safety.
+
+Different stages solve different problems: speed first, detailed judgment second.
+
+::: notes
+This is the basic architecture described in the YouTube recommendations paper. Keep it conceptual at this stage.
+:::
+
+## Evaluating a recommender: why and how
+
+**Why evaluate?** A recommender should help users find relevant unseen items. Evaluation lets us compare algorithms and tune settings before showing recommendations to real users.
+
+**A basic offline evaluation workflow**
+
+1.  Hide some observed ratings or interactions as a test set.
+2.  Train the recommender using only the remaining data.
+3.  Rank items the user has not seen in the training data.
+4.  Compare the Top `k` list with the hidden relevant items.
+
+Use held-out data, not the ratings that trained the model. The next slide explains two Top-`k` measures: precision and recall.
+
+::: notes
+Evaluation answers a specific question: given the past data available at the time of prediction, did the recommender place later-relevant items near the top of the list? In an offline split, hide interactions from the training set for every user, fit the model, and compare its recommendations against those hidden interactions. This is not a causal claim about whether recommendations changed behavior. Online A/B tests answer that different question.
+:::
+
+## Precision\@k and Recall\@k: a Top 5 list
+
+Choose how many recommendations you will show. **That number is `k`.**
+
+If a movie service shows **5 recommended movies**, then **`k = 5`**. The model ranks five movies; some may be relevant and some may not.
+
+| Metric | Question when k = 5 | Formula |
+|------------------------|------------------------|------------------------|
+| Precision\@5 | Of the 5 shown, what share was relevant? | relevant shown / 5 |
+| Recall\@5 | Of all relevant movies, what share appeared in the 5? | relevant shown / relevant held-out |
+
+Example: 2 of the 5 recommendations are relevant. The user has 4 relevant held-out movies in total.
+
+- Precision\@5 = 2 / 5 = 0.40
+- Recall\@5 = 2 / 4 = 0.50
+
+::: notes
+Emphasize that k is a display cutoff. If a product shows five recommendations, k equals five before we know whether any are relevant. A held-out relevant movie is one the user rated positively but that the model did not see during training. Precision focuses on the quality of the displayed list. Recall focuses on the share of relevant material retrieved. Use MAE or RMSE when predicting numeric ratings rather than ranking a list.
+:::
+
+## Challenges beyond the algorithm
+
+- **Cold start:** new users and items have little data.
+- **Popularity bias:** already-visible items get more interactions.
+- **Feedback loops:** recommendations affect the next round of data.
+- **Privacy and fairness:** recommendations can affect access and opportunity.
+
+These are product and data-design questions as well as modeling questions.
+
+::: notes
+Encourage students to think about who is not represented in the data and what happens when a recommendation changes what people get to see.
+:::
+
+## Algorithm selection: R tools, uses, and limits {.algorithm-table}
+
+| Approach | R package / function | Best use | Drawback and cold start |
+|------------------|------------------|------------------|------------------|
+| Popularity | `Recommender(..., "POPULAR")` | fallback for a new user | generic; cannot rank a new item |
+| User-based CF | `Recommender(..., "UBCF")` | many shared user histories | sparse; fails for new users and items |
+| Item-based CF | `Recommender(..., "IBCF")` | established item catalog | weak for new users and items |
+| Matrix factorization | `Recommender(..., "ALS")` or `"SVDF"` | large, sparse interactions | tuning; fails for new users and items |
+| Content or hybrid | `text2vec::create_dtm()` + `sim2()`; `HybridRecommender()` | new items and mixed signals | new user needs seed preferences; feature work |
+
+`Recommender()` and `HybridRecommender()` come from `recommenderlab`.
+
+::: notes
+Read across the table as a decision aid, not a claim that one algorithm always wins. Collaborative methods need interaction history. Content methods can score a new item from its metadata, but a brand-new user still needs a seed preference or a nonpersonalized fallback. In recommenderlab, train a model with Recommender(), then generate a list with predict(model, newdata, n = 5). The content example uses text2vec functions as a common R workflow, not as a recommenderlab call.
+:::
+
+## Sources and examples
+
+- [GroupLens collaborative filtering paper](https://doi.org/10.1145/192844.192905) (Resnick et al., 1994)
+- [Matrix factorization techniques](https://doi.org/10.1109/MC.2009.263) (Koren, Bell, and Volinsky, 2009)
+- [Deep Neural Networks for YouTube Recommendations](https://research.google.com/pubs/archive/45530.pdf) (Covington, Adams, and Sargin, 2016; open-access PDF)
+- [Mining of Massive Datasets, Chapter 9](http://infolab.stanford.edu/~ullman/mmds.html) (Leskovec, Rajaraman, and Ullman; Stanford InfoLab)
+- [recommenderlab GitHub README](https://github.com/mhahsler/recommenderlab/blob/master/README.md) (R tutorial and examples)
+- [Recommender Systems: Basics, Types, and Design Consideration](https://www.youtube.com/watch?v=Ams4sEn50cw) (video overview with industry examples)
+
+::: notes
+The recommenderlab project supports several algorithms and evaluation workflows. Its current GitHub source requires R 4.5.0 or later, while the local render environment uses R 4.4.2, so this deck does not present an unexecuted package result as verified.
+:::

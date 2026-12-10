@@ -1,0 +1,442 @@
+---
+title: "DATA 607: Week 10 Natural Language Processing"
+author: "Darwhin Gomez"
+format:
+  revealjs:
+    theme: simple
+    slide-number: true
+    transition: fade
+    code-fold: true
+execute:
+  echo: false
+  warning: false
+  message: false
+---
+
+```{=html}
+<style>
+.reveal .slides { font-size: 0.82em; }
+.reveal .slides section.table-slide table { font-size: 0.76em; width: 100%; }
+.reveal .slides section.code-slide pre code { font-size: 0.65em; }
+.reveal .slides section.small-slide { font-size: 0.82em; }
+.reveal a { color: #1b5e8f; }
+</style>
+```
+
+```{r}
+#| label: setup
+#| include: false
+library(dplyr)
+library(tidyr)
+library(tidytext)
+library(stringr)
+library(ggplot2)
+library(ggwordcloud)
+```
+
+## Week 10: Natural Language Processing
+
+Sentiment analysis with R
+
+Vocabulary, lexicons, and bigrams
+
+## This week's agenda {.table-slide}
+
+| Day | Due |
+|---|---|
+| Thursday | Assignment 10A Sentiment Analysis: Approach |
+| Thursday | Assignment 10B NobelPrize.org: Approach |
+| Sunday | Discussion: Processing Many JSON Files |
+| Sunday | Quiz: Rectangling |
+| Sunday | Assignment 10A Sentiment Analysis: Code Base |
+| Sunday | Assignment 10B NobelPrize.org: Code Base |
+| Monday | Assignment 10A Sentiment Analysis: Video Explainer |
+| Monday | Assignment 10B NobelPrize.org: Video Explainer |
+
+## Reading
+
+- [Text Mining with R, Chapter 1: The tidy text format](https://www.tidytextmining.com/tidytext.html)
+- [Text Mining with R, Chapter 2: Sentiment analysis](https://www.tidytextmining.com/sentiment.html)
+- [Text Mining with R, Chapter 3: word frequency and TF-IDF](https://www.tidytextmining.com/tfidf)
+- [Text Mining with R, Chapter 4: Relationships between words: n-grams and correlations](https://www.tidytextmining.com/ngrams.html)
+
+
+## Tidy text format
+
+In tidy text, one row holds one token and its metadata.
+
+| document_id | line | word |
+|---|---:|---|
+| review_01 | 1 | service |
+| review_01 | 1 | was |
+| review_01 | 1 | excellent |
+
+`tidytext::unnest_tokens()` converts text into this form.
+
+One row can represent a document, sentence, token, or n-gram. The choice changes the question we can answer.
+
+## Two Project Gutenberg works {.code-slide}
+
+```{r}
+works <- tribble(
+  ~source, ~gutenberg_id, ~url,
+  "Frankenstein", 84, "https://www.gutenberg.org/ebooks/84",
+  "The War of the Worlds", 36, "https://www.gutenberg.org/ebooks/36"
+)
+
+works
+
+reviews <- tibble(
+  review_id = 1:6,
+  source = c(
+    "Frankenstein", "Frankenstein", "Frankenstein",
+    "The War of the Worlds", "The War of the Worlds", "The War of the Worlds"
+  ),
+  text = c(
+    "I was benevolent and good misery made me a fiend",
+    "The task of his destruction was mine but I have failed",
+    "He showed unparalleled malignity and selfishness in evil",
+    "No one would have believed this world was being watched keenly and closely",
+    "My terror had fallen from me like a garment",
+    "The near approach of death filled me with anguish"
+  )
+)
+
+reviews
+```
+
+The short passages support classroom examples. The links above identify the full public-domain works and the exact Project Gutenberg IDs.
+
+## Tokenizing words {.code-slide}
+
+```{r}
+review_words <- reviews |>
+  unnest_tokens(word, text)
+
+review_words
+```
+
+`unnest_tokens()` lowers case and removes punctuation by default.
+
+## Vocabulary
+
+A corpus vocabulary is the set of distinct tokens in the collection.
+
+```{r}
+review_words |>
+  distinct(word) |>
+  arrange(word)
+```
+
+Vocabulary size can grow quickly because words have variants: `delay`, `delayed`, and `delays` count separately unless we normalize them.
+
+## Stop words {.code-slide}
+
+Stop words are common function words such as “the” and “and.” Removing them can make a frequency table easier to read, but it can remove meaning from phrases.
+
+```{r}
+data(stop_words)
+
+content_words <- review_words |>
+  anti_join(stop_words, by = "word")
+
+content_words |>
+  count(word, sort = TRUE)
+```
+
+## Token decisions
+
+| Decision | Example | Consequence |
+|---|---|---|
+| Case | `Good` and `good` | Usually combine them |
+| Punctuation | `well-made` | May split a meaningful term |
+| Stop words | `not good` | Removing `not` reverses meaning |
+| Stemming | `delayed`, `delay` | Combines forms but can reduce readability |
+| Domain terms | `award-winning` | May need custom rules |
+
+Keep a record of every preprocessing decision.
+
+## A sentiment lexicon
+
+Sentiment analysis assigns an attitude or emotion label to text. A lexicon-based method matches tokens to a dictionary of scored or categorized words.
+
+A lexicon is a lookup table. It can summarize patterns quickly, but it does not understand the full context of a sentence.
+
+| word | sentiment |
+|---|---|
+| excellent | positive |
+| helpful | positive |
+| stressful | negative |
+| confusing | negative |
+
+Joining this table to tokenized text assigns labels.
+
+## Lookup tables and `get_sentiments()`
+
+`get_sentiments("bing")` creates a lookup table with one row per sentiment word.
+
+| Token from the novel | Lookup-table match | Label added to the token |
+|---|---|---|
+| `benevolent` | `benevolent` | positive |
+| `misery` | `misery` | negative |
+| `evil` | `evil` | negative |
+| `the` | no match | no label |
+
+We use `inner_join()` to match the `word` column in our tokenized text to the `word` column in the lookup table. Unmatched tokens do not contribute to the sentiment count.
+
+## Lexicons available through tidytext {.table-slide}
+
+| Lexicon | Output | Appropriate use |
+|---|---|---|
+| Bing Liu | positive / negative | Simple polarity counts |
+| AFINN | integer from -5 to 5 | Weighted polarity scores |
+| NRC | positive, negative, and emotions | Emotion categories |
+| Loughran-McDonald | finance-specific categories | Financial disclosures and news |
+
+Sources: [tidytext documentation](https://juliasilge.github.io/tidytext/reference/get_sentiments.html) and [Text Mining with R](https://www.tidytextmining.com/sentiment.html)
+
+## Attach sentiment to words {.code-slide}
+
+```{r}
+bing <- get_sentiments("bing")
+
+bing |>
+  filter(word %in% c("excellent", "helpful", "stressful", "confusing"))
+
+review_sentiment_words <- content_words |>
+  inner_join(bing, by = "word")
+
+review_sentiment_words
+```
+
+`inner_join()` retains only words that appear in both the text and lexicon.
+
+## Sentiment totals by source {.code-slide}
+
+```{r}
+sentiment_by_source <- review_sentiment_words |>
+  count(source, sentiment) |>
+  pivot_wider(names_from = sentiment, values_from = n, values_fill = 0) |>
+  mutate(net_sentiment = positive - negative)
+
+sentiment_by_source
+```
+
+The result summarizes matched words, not the author's complete opinion.
+
+## Other lexicon outputs {.code-slide}
+
+```{r}
+#| eval: false
+# AFINN and NRC download through textdata. Run interactively once,
+# review the license prompt, and then use the returned tables.
+afinn <- get_sentiments("afinn")
+
+content_words |>
+  inner_join(afinn, by = "word") |>
+  group_by(source) |>
+  summarise(afinn_score = sum(value), .groups = "drop")
+
+nrc <- get_sentiments("nrc")
+
+content_words |>
+  inner_join(nrc, by = "word") |>
+  count(sentiment, sort = TRUE)
+```
+
+AFINN uses numeric scores. NRC can identify emotions such as joy, trust, fear, and sadness. Both require an interactive `textdata` download and license review on first use.
+
+## Top 20 negative words in each novel {.code-slide}
+
+```{r}
+read_gutenberg_text <- function(url) {
+  lines <- readLines(url, warn = FALSE, encoding = "UTF-8")
+  first_text_line <- grep("^\\*\\*\\* START OF THE PROJECT GUTENBERG EBOOK", lines)[1] + 1
+  last_text_line <- grep("^\\*\\*\\* END OF THE PROJECT GUTENBERG EBOOK", lines)[1] - 1
+  lines[first_text_line:last_text_line]
+}
+
+book_lines <- bind_rows(
+  tibble(source = "Frankenstein", text = read_gutenberg_text("https://www.gutenberg.org/cache/epub/84/pg84.txt")),
+  tibble(source = "The War of the Worlds", text = read_gutenberg_text("https://www.gutenberg.org/cache/epub/36/pg36.txt"))
+)
+
+analysis_stop_words <- bind_rows(
+  stop_words,
+  tibble(word = c("book", "chapter", "one", "two", "na"), lexicon = "course")
+)
+
+negative_word_counts <- book_lines |>
+  unnest_tokens(word, text) |>
+  anti_join(analysis_stop_words, by = "word") |>
+  inner_join(bing, by = "word") |>
+  filter(sentiment == "negative") |>
+  count(source, word, name = "book_count")
+
+top_negative_words <- negative_word_counts |>
+  group_by(source) |>
+  slice_max(book_count, n = 20, with_ties = FALSE) |>
+  ungroup() |>
+  left_join(
+    negative_word_counts |>
+      group_by(word) |>
+      summarise(total_count = sum(book_count), .groups = "drop"),
+    by = "word"
+  )
+
+ggplot(top_negative_words, aes(label = word, size = total_count)) +
+  geom_text_wordcloud_area() +
+  facet_wrap(~ source) +
+  scale_size_area(max_size = 18) +
+  theme_minimal() +
+  theme(axis.title = element_blank(), axis.text = element_blank(),
+        panel.grid = element_blank()) +
+  labs(title = "Top 20 Bing-negative words by novel",
+       subtitle = "Word size shows its combined count across both novels")
+```
+
+Sources: [Frankenstein](https://www.gutenberg.org/ebooks/84) and [The War of the Worlds](https://www.gutenberg.org/ebooks/36). Counts exclude Gutenberg front matter and a small set of structural words.
+
+## What a unigram misses
+
+Word-by-word scoring treats each token separately.
+
+| Text | Unigram signal | Intended meaning |
+|---|---|---|
+| `good` | positive | positive |
+| `not good` | positive | negative |
+| `hardly surprising` | positive | often negative or skeptical |
+| `no longer stressful` | negative | positive change |
+
+Context changes meaning.
+
+## N-grams
+
+An n-gram is a consecutive sequence of *n* tokens.
+
+- unigram: `excellent`
+- bigram: `excellent acting`
+- trigram: `not at all`
+
+Bigrams help us study vocabulary in context.
+
+## Tokenizing bigrams {.code-slide}
+
+```{r}
+review_bigrams <- reviews |>
+  unnest_tokens(bigram, text, token = "ngrams", n = 2)
+
+review_bigrams
+```
+
+Each row now contains adjacent words from the original text.
+
+## Split a bigram into two words {.code-slide}
+
+```{r}
+bigram_words <- review_bigrams |>
+  separate(bigram, into = c("word1", "word2"), sep = " ")
+
+bigram_words
+```
+
+`separate()` makes it possible to inspect each word's role in the phrase.
+
+## Sentiment-bearing bigrams {.code-slide}
+
+```{r}
+bigram_sentiment <- bigram_words |>
+  inner_join(bing, by = c("word2" = "word"))
+
+bigram_sentiment |>
+  select(source, word1, word2, sentiment)
+```
+
+The second word has a lexicon label. The first word preserves nearby context, such as `unparalleled malignity`.
+
+## Assigning sentiment to bigrams
+
+One transparent rule for a sentiment-bearing bigram:
+
+1. Split the phrase into `word1` and `word2`.
+2. Match `word2` to a sentiment lexicon.
+3. Keep `word1` with the label as local context.
+4. Retain the original phrase and rule in the output for review.
+
+This is a heuristic, not a complete language model. Negation needs an additional rule.
+
+## Negation as a context rule
+
+Words such as `not`, `no`, `never`, and `without` can change a local sentiment label.
+
+| Phrase | Lexicon label for final word | Context-aware interpretation |
+|---|---|---|
+| `not good` | positive | negative |
+| `not terrible` | negative | positive or softened negative |
+| `no fear` | negative | absence of fear |
+
+Flag these phrases for review rather than assuming every negation produces a perfect polarity reversal.
+
+## Top 10 content bigrams, side by side {.code-slide}
+
+```{r}
+top_bigrams <- book_lines |>
+  unnest_tokens(bigram, text, token = "ngrams", n = 2) |>
+  separate(bigram, into = c("word1", "word2"), sep = " ") |>
+  filter(
+    !is.na(word1), !is.na(word2),
+    !tolower(word1) %in% analysis_stop_words[["word"]],
+    !tolower(word2) %in% analysis_stop_words[["word"]]
+  ) |>
+  unite(bigram, word1, word2, sep = " ") |>
+  count(source, bigram, sort = TRUE) |>
+  group_by(source) |>
+  slice_max(n, n = 10, with_ties = FALSE) |>
+  ungroup()
+
+ggplot(top_bigrams, aes(n, reorder_within(bigram, n, source))) +
+  geom_col(fill = "#1b5e8f") +
+  facet_wrap(~ source, scales = "free_y") +
+  scale_y_reordered() +
+  labs(x = "Frequency", y = NULL,
+       title = "Most frequent content bigrams in each novel") +
+  theme_minimal()
+```
+
+Each panel contains that novel's ten most frequent bigrams after the same stop-word and structural-word removal.
+
+## Vocabulary and sentiment questions
+
+| Question | Unit of analysis | Useful output |
+|---|---|---|
+| Which words dominate a corpus? | Unigrams | Frequency table or plot |
+| Which words carry polarity? | Lexicon-matched unigrams | Positive and negative counts |
+| Which emotions appear? | NRC-matched unigrams | Emotion counts |
+| What words follow `not` or `never`? | Bigrams | Negation table |
+| What phrases describe a target? | Bigrams | Bigram counts or network |
+
+Start with the question, then choose the token.
+
+## Limits and responsible interpretation
+
+- A lexicon can miss sarcasm, irony, slang, and a domain-specific meaning.
+- A word can change meaning with context: `sick`, `killer`, and `critical` need review.
+- Aggregated scores can hide mixed or polarized responses.
+- Sentiment labels describe text patterns. They do not measure a person's mental state.
+- Quote short examples and retain IDs or links so results remain auditable.
+
+
+## Workflow checklist
+
+| Stage | Question |
+|---|---|
+| Source | Do I have permission and a stable way to retrieve the text? |
+| Tidy text | What does one row represent? |
+| Vocabulary | Which normalization and stop-word choices are documented? |
+| Sentiment | Which lexicon fits the domain and question? |
+| Context | Do bigrams reveal negation or important phrases? |
+| Interpretation | Can a reader inspect the matches and reproduce the result? |
+
+## References
+
+Sources: [Text Mining with R](https://www.tidytextmining.com/), [tidytext reference](https://juliasilge.github.io/tidytext/), [NRC lexicon](https://saifmohammad.com/WebPages/NRC-Emotion-Lexicon.htm), [AFINN](https://github.com/fnielsen/afinn), [Bing Liu opinion lexicon](https://www.cs.uic.edu/~liub/FBS/sentiment-analysis.html), and [Nobel Prize Developer Zone](https://www.nobelprize.org/about/developer-zone-2/)

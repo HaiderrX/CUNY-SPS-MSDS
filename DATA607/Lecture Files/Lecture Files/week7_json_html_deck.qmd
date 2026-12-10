@@ -1,0 +1,481 @@
+---
+title: "Data607: Week 7 Web technologies"
+author: "Darwhin Gomez"
+format:
+  revealjs:
+    theme: simple
+    slide-number: true
+    transition: fade
+    include-after-body: week7_codefold.html
+execute:
+  echo: true
+  warning: false
+  message: false
+---
+
+```{=html}
+<style>
+.reveal .slides section.table-slide table { font-size: 0.62em; width: 100%; }
+.reveal .slides section.code-slide pre code { font-size: 0.74em; }
+</style>
+```
+
+```{r}
+#| label: setup
+#| include: false
+library(dplyr)
+library(tibble)
+library(jsonlite)
+library(rvest)
+library(xml2)
+```
+
+## Week 7
+
+|           |                                   |
+|-----------|-----------------------------------|
+| Thursday  | HTML and JSON Approach due        |
+| Sunday    | API Topic Video Explainer due     |
+| Sunday    | HTML and JSON Code Base due       |
+| Sunday    | Project 3 Team Approach due       |
+| Monday    | HTML and JSON Video Explainer Due |
+
+## Hierarchical data
+
+Nested data is common in R and on the web.
+
+A list can hold other lists, vectors, and named values.
+
+## Why hierarchical data matters
+
+Many real data sources are not "flat tables".
+
+- JSON responses are nested
+- web APIs return lists of records
+- a single observation can include several related pieces
+- we often need to reshape before analysis
+
+## Check before you scrape
+
+The package we use (`rvest`) can read pages, but it does not make scraping permitted.
+
+Before collecting data from a website, ask:
+
+- Does the site publish a `robots.txt` file?
+- Do the terms of service allow automated access?
+- Is there an official API or download instead?
+- Are you collecting personal or sensitive information?
+
+A famous example is OKCupid: even when content is public, mass scraping can violate terms, privacy expectations, or site rules.
+
+## Check `robots.txt` in R {.code-slide}
+
+The `robotstxt` package can check whether a site's robots rules allow a path. Check the specific URL you plan to request; this check does not replace reading the site's terms of service.
+
+```{r}
+# Load the package used to check robots.txt rules.
+library(robotstxt)
+
+# Check whether each site's robots rules allow access to its homepage.
+paths_allowed("http://www.facebook.com")
+paths_allowed("http://www.wikipedia.com")
+```
+
+## Scraping checklist
+
+Use the checklist below before you begin:
+
+- read the site’s robots instructions and terms
+- prefer official APIs and data downloads when they exist
+- keep requests modest and avoid repeated bursts
+- do not collect personal data you do not need
+- document the source and access date in the project
+
+## A simple nested list
+
+```{r}
+# Create a list with a name, courses, and nested student details.
+student <- list(
+  name = "Ada",
+  courses = c("DATA 607", "DATA 621"),
+  info = list(
+    active = TRUE,
+    program = "Data Science"
+  )
+)
+
+# Print the nested student list.
+student
+```
+
+The structure is readable, but not yet rectangular.
+
+## Inspect before you flatten
+
+```{r}
+# Show the structure and data types inside the student list.
+str(student)
+```
+
+This tells us:
+
+- `name` is a character vector
+- `courses` is a character vector
+- `info` is a nested list
+- `program` is one level deeper
+
+## Rectangling: nested fields into columns
+
+Suppose each row has an `info` list-column with named fields. `unnest_wider()` makes one column for each named value.
+
+```{r}
+# Store four students with nested information and course vectors.
+students <- tibble(
+  id = 1:2,
+  info = list(
+    list(active = TRUE, program = "Data Science"),
+    list(active = FALSE, program = "Public Health")
+  ),
+  courses = list(
+    c("DATA 607", "DATA 621"),
+    c("DATA 607")
+  )
+)
+
+# Turn the named values in each info list into separate columns.
+students |>
+  tidyr::unnest_wider(info)
+```
+
+Use `unnest_wider()` when one nested object contains several named attributes that belong in separate columns.
+
+## Rectangling: repeated values into rows
+
+The `courses` list-column contains a vector of courses per student. `unnest_longer()` creates one row for each course and repeats the student's other values.
+
+```{r}
+# Turn nested student information into columns and each course into a row.
+students |>
+  tidyr::unnest_wider(info) |>
+  tidyr::unnest_longer(courses)
+```
+
+Use `unnest_longer()` when a nested vector or array contains repeated items. The result has one observation per student-course combination.
+
+## JSON is nested data
+
+``` json
+{
+  "name": "Ada",
+  "courses": ["DATA 607", "DATA 621"],
+  "active": true
+}
+```
+
+- Curly braces form named objects
+- square brackets form arrays
+- nested values often become lists in R
+
+## What is an API?
+
+An API is a documented way for one program to request data or services from another.
+
+The API documentation is the guide to what the service can provide and how a request must be formed.
+
+Think of an API as a published menu: it tells us what we can request and what kind of response to expect.
+
+## Why prefer an official API?
+
+When a site provides an official API, it is often a better starting point than scraping its pages:
+
+- **More structured:** data fields arrive as JSON instead of page markup.
+- **More stable:** documented endpoints are less tied to a page's visual layout.
+- **Clearer rules:** documentation describes access, limits, and sometimes attribution.
+- **More considerate:** request only the data you need rather than downloading a whole page.
+
+An API is not automatically permission to collect anything. Read its terms, respect rate limits, and protect personal data. If there is no suitable API, check the site's rules before scraping.
+
+## How do we find what a path does?
+
+An API path (also called an endpoint) is the part of a URL that identifies a resource or action. The NWS publishes its API guide and a machine-readable OpenAPI specification:
+
+- Human-readable guide: <https://www.weather.gov/documentation/services-web-api>
+- OpenAPI specification: <https://api.weather.gov/openapi.json>
+
+Start with the API's endpoint list. Search for words connected to your question, such as `forecast`, then inspect a candidate path's description, required inputs, and response.
+
+## Read an endpoint path
+
+For example, `/gridpoints/{wfo}/{x},{y}/forecast` can be read as:
+
+- `/gridpoints/` means the request is about forecast-grid data.
+- `{wfo}`, `{x}`, and `{y}` are placeholders that need values.
+- `/forecast` identifies the forecast resource for that grid location.
+
+The braces are not sent literally. The endpoint documentation explains the required values and the response format. Do not guess placeholder values; look for documentation or a prior response that supplies them.
+
+## Explore the API specification in R {.code-slide}
+
+OpenAPI records endpoint paths, supported HTTP methods (such as `get`), parameters, descriptions, and response definitions. Load it as nested JSON, then search its paths:
+
+```{r}
+# Download the OpenAPI specification and keep its nested JSON structure.
+spec_url <- "https://api.weather.gov/openapi.json"
+api_spec <- jsonlite::fromJSON(spec_url, simplifyVector = FALSE)
+
+# List the API paths and find those related to forecasts.
+all_paths <- names(api_spec$paths)
+grep("forecast", all_paths, value = TRUE)
+```
+
+Choose a candidate path and inspect its GET operation:
+
+```{r}
+# Select a forecast endpoint from the specification.
+forecast_path <- "/gridpoints/{wfo}/{x},{y}/forecast"
+forecast_get <- api_spec$paths[[forecast_path]]$get
+
+# Inspect its description, parameters, and response definitions.
+forecast_get$description
+forecast_get$parameters
+forecast_get$responses
+```
+
+The parameter and response sections may contain references to shared definitions. Follow those references in the specification or use the human-readable documentation to understand their details.
+
+## From a question to a request
+
+Use this process for an unfamiliar API:
+
+1.  State the data question and identify the inputs you have.
+2.  Find the official API guide and endpoint list.
+3.  Search endpoint names for relevant terms.
+4.  Read the method, description, parameters, and response.
+5.  Find how required placeholder values are obtained.
+6.  Make a small request and inspect the returned JSON before analyzing it.
+
+## Our question
+
+**What are the high and low temperatures for each of the next four forecast dates in Central Park, New York, NY?**
+
+We want one row per date with a high and low—not separate daytime and nighttime rows.
+
+Central Park is approximately **40.7812, -73.9665**. We can now apply this discovery process to the forecast question.
+
+## Read JSON into R {.code-slide}
+
+```{r}
+# Set the API address and the coordinates for Central Park.
+api_base <- "https://api.weather.gov"
+latitude <- 40.7812
+longitude <- -73.9665
+# Build the point-lookup URL from the address and coordinates.
+point_url <- sprintf("%s/points/%s,%s", api_base, latitude, longitude)
+
+# Request the point data and parse the JSON response.
+point <- jsonlite::fromJSON(point_url)
+
+# Inspect the response type, available properties, and forecast URL.
+class(point)
+names(point$properties)
+point$properties$forecast
+```
+
+The point lookup does not contain the forecast periods. It tells us which forecast endpoint to request next.
+
+## Explore the forecast response {.code-slide}
+
+```{r}
+# Read the forecast endpoint's JSON response.
+forecast_raw <- jsonlite::fromJSON(point$properties$forecast)
+
+# List the top-level fields and the fields inside properties.
+names(forecast_raw)
+names(forecast_raw$properties)
+
+# Inspect one level of the nested structure.
+str(forecast_raw$properties, max.level = 1)
+```
+
+The response structure and API documentation show that `properties` contains forecast details. To find the component for the forecast records, inspect the names inside `properties`; `periods` is the field holding the individual time periods.
+
+## Inspect the forecast records {.code-slide}
+
+```{r}
+# Look at the first forecast records and the fields each record contains.
+forecast_raw$properties$periods |>
+  select(name, startTime, temperature, temperatureUnit, shortForecast) |>
+  slice_head(n = 6)
+```
+
+Each row represents a forecast period. The `startTime`, `temperature`, `temperatureUnit`, and `isDaytime` fields provide what we need to make a daily high/low summary.
+
+## One high and low per forecast date
+
+The API returns individual forecast periods, including daytime and nighttime periods. Use those to calculate the daily high and low, then return only one row per date.
+
+```{r}
+# Add a date to each period and sort the forecast chronologically.
+periods <- forecast_raw$properties$periods |>
+  mutate(date = as.Date(startTime)) |>
+  arrange(date)
+
+# Get the first four dates that include a daytime forecast period.
+forecast_dates <- periods |>
+  filter(isDaytime) |>
+  distinct(date) |>
+  slice_head(n = 4) |>
+  pull(date)
+
+# Summarize each selected date as one high/low row.
+daily_high_low <- periods |>
+  filter(date %in% forecast_dates) |>
+  group_by(date) |>
+  summarise(
+    high = max(temperature[isDaytime], na.rm = TRUE),
+    low = min(temperature[!isDaytime], na.rm = TRUE),
+    unit = first(temperatureUnit),
+    .groups = "drop"
+  )
+
+# Print the daily summary table.
+daily_high_low
+```
+
+The result is one row per date with `high` and `low` columns. Day and night are used only to identify the corresponding high and low; they are not separate output rows.
+
+## What if the JSON is deeper?
+
+```{r}
+# Write sample JSON with a value, an array, and a nested object.
+example_json <- '{"course":"DATA 607","weeks":[7,8],"tools":{"json":"jsonlite","html":"rvest"}}'
+# Parse the JSON without simplifying nested arrays into vectors.
+example_list <- jsonlite::fromJSON(example_json, simplifyVector = FALSE)
+
+# Inspect the resulting nested R list.
+str(example_list)
+```
+
+The takeaway is the same:
+
+- inspect the structure
+- identify the nested pieces
+- reshape only the parts you need
+
+## HTML is a document tree
+
+``` html
+<article class="post">
+  <h2>Headline</h2>
+  <p class="date">2026-10-12</p>
+</article>
+```
+
+HTML describes a page, not a data table. We need to locate the elements.
+
+## Read the HTML page {.code-slide}
+
+```{r}
+# Store the URL for the Central Park forecast webpage.
+html_url <- "https://forecast.weather.gov/MapClick.php?lat=40.7812&lon=-73.9665&unit=0&lg=english"
+# Download and parse the page as an HTML document.
+page <- rvest::read_html(html_url)
+
+# Display a summary of the parsed HTML document.
+page
+```
+
+This is an HTML document object, not yet a tibble.
+
+## CSS selectors help us find content
+
+```{r}
+# Find the forecast-card elements and count how many were found.
+page |>
+  rvest::html_elements("#seven-day-forecast .tombstone-container") |>
+  length()
+```
+
+We use selectors to find the exact elements we want.
+
+## Extract one record per forecast card {.code-slide}
+
+```{r}
+# Select all forecast cards from the page.
+forecast_nodes <- page |>
+  rvest::html_elements("#seven-day-forecast .tombstone-container")
+
+# Extract the period name, temperature, and image description.
+html_forecast <- tibble::tibble(
+  period = rvest::html_text2(rvest::html_element(forecast_nodes, ".period-name")),
+  temperature = rvest::html_text2(rvest::html_element(forecast_nodes, ".temp")),
+  outlook = rvest::html_attr(rvest::html_element(forecast_nodes, "img"), "alt")
+)
+
+# Display the extracted forecast data.
+html_forecast
+```
+
+HTML is less structured than JSON, but still manageable once we select the right nodes.
+
+## JSON vs HTML
+
+| Question       | JSON                   | HTML                 |
+|----------------|------------------------|----------------------|
+| Typical source | API or data download   | web page             |
+| Import         | `jsonlite::fromJSON()` | `rvest::read_html()` |
+| Main challenge | nested structure       | element selection    |
+| Typical result | list or tibble         | document tree        |
+
+## Small helper functions
+
+A small function makes repeated work safer and easier to reuse.
+
+```{r}
+# Define a helper that downloads forecasts and selects useful fields.
+get_forecasts <- function(url) {
+  jsonlite::fromJSON(url)$properties$periods |>
+    transmute(
+      period = name,
+      temperature,
+      unit = temperatureUnit,
+      outlook = shortForecast
+    )
+}
+
+# Run the helper and show the first three forecast periods.
+get_forecasts(point$properties$forecast) |>
+  slice_head(n = 3)
+```
+
+The URL changes; the workflow stays consistent.\
+
+## 
+
+\
+\
+
+## Responsible web data use
+
+- read the API documentation or site terms
+- use official sources when available
+- keep requests modest
+- save source URLs and access dates
+- only collect the data you actually need
+
+## Key takeaway
+
+The core idea is the same in both cases:
+
+- inspect the structure first
+- identify the useful pieces
+- reshape them into a tidy analysis table
+
+Then the rest of the workflow looks like ordinary data work in R.
+
+## References
+
+- Wickham, Cetinkaya-Rundel, and Grolemund. *R for Data Science (2e)*, Chapter 23: Hierarchical data. https://r4ds.hadley.nz/rectangling.html
+- Wickham, Cetinkaya-Rundel, and Grolemund. *R for Data Science (2e)*, Chapter 24: Web scraping. https://r4ds.hadley.nz/webscraping.html
+- National Weather Service API documentation: https://www.weather.gov/documentation/services-web-api
+- National Weather Service Central Park forecast page: https://forecast.weather.gov/MapClick.php?lat=40.7812&lon=-73.9665&unit=0&lg=english

@@ -1,0 +1,300 @@
+---
+title: "Web Scraping Help Vignette"
+subtitle: "Checking access, reading tables, handling pagination, and extracting records"
+author: "Darwhin Gomez"
+format:
+  html:
+    toc: true
+    code-fold: true
+    theme: cosmo
+execute:
+  eval: true
+  echo: true
+editor: 
+  markdown: 
+    wrap: 72
+---
+
+This vignette collects practical examples for working with HTML in R. It
+is a companion to the lecture slides, not permission to collect data
+from any site.
+
+## Setup
+
+Install the packages once if they are not already available.
+`read_html_live()` uses a browser through `chromote`; install Google
+Chrome if you need to use it.
+
+```{r}
+# install.packages() downloads and installs packages that are not installed yet.
+#install.packages(c("tidyverse", "rvest", "robotstxt"))
+```
+
+Load the packages used in the examples:
+
+```{r}
+# library() makes a package's functions available in this R session.
+library(tidyverse)
+# library() loads rvest functions such as read_html() and html_table().
+library(rvest)
+# library() loads paths_allowed() for checking robots.txt rules.
+library(robotstxt)
+
+# function() creates a reusable display helper for the tables below.
+wrap_for_display <- function(data) {
+  data |>
+    # across() applies str_wrap() to each character column except source_url.
+    # str_wrap() inserts a line break after at most 15 characters.
+    mutate(across(where(is.character) & !any_of("source_url"),
+                  function(value) str_wrap(value, width = 10)))
+}
+```
+
+## Check a site's rules first
+
+Before scraping, look for an official API or downloadable data. If
+scraping is still appropriate, read the site's terms and check its
+`robots.txt` rules for the URL paths you intend to request. A robots
+check is one part of the review; it does not grant permission or replace
+the terms of service.
+
+Do not continue if the site disallows the path, its rules are unclear,
+or your use conflicts with its terms. Avoid collecting personal
+information, respect rate limits, and keep requests modest.
+
+## Example 1: a static HTML table
+
+This example uses the fixed version of a Wikipedia page shown in the
+`rvest` documentation. It checks the page's robots rules, downloads the
+static HTML, and reads its soundtrack table.
+
+The exported table includes `source_url` and `accessed_on`. `Sys.Date()`
+records the date on the computer running the code. CSV files are written
+to the current working directory; use `getwd()` to see that location.
+
+```{r}
+# paste0() joins text without adding a separator to construct one URL.
+# The oldid parameter requests one saved Wikipedia revision rather than
+# the newest version, so all learners use the same page layout and table.
+url_lego_soundtrack <- paste0(
+  "https://en.wikipedia.org/w/index.php?title=The_Lego_Movie",
+  "&oldid=998422565"
+)
+
+# paths_allowed() checks whether robots.txt permits this URL path.
+paths_allowed(url_lego_soundtrack)
+
+# Sys.Date() records the calendar date immediately before the web request.
+lego_accessed_on <- Sys.Date()
+# read_html() downloads and parses static HTML into an HTML document.
+lego_page <- read_html(url_lego_soundtrack)
+
+# html_element() selects the first element matching the CSS selector.
+# html_table() converts the selected HTML table to an R tibble.
+lego_soundtrack <- lego_page |>
+  html_element(".tracklist") |>
+  html_table() |>
+  # mutate() adds source and access-date columns to every table row.
+  mutate(source_url = url_lego_soundtrack, accessed_on = lego_accessed_on)
+
+# write_csv() saves the tibble as a CSV file in the working directory.
+readr::write_csv(lego_soundtrack, "lego_soundtrack.csv")
+
+# wrap_for_display() wraps long character values for readable document output.
+# It does not change the unwrapped data that was saved to the CSV file.
+wrap_for_display(lego_soundtrack)
+```
+
+`read_html()` is the right first choice when the server returns the
+table in the page's HTML. Use the browser's developer tools to inspect
+the markup and choose a selector that identifies the table you need.
+
+## Example 2: a paginated practice website
+
+Here we use Books to Scrape, a website designed for web scraping
+practice. It has 50 static pages, each with 20 book cards.
+
+Start with one page and inspect its repeated `article.product_pod`
+elements.
+
+```{r}
+# str_c() joins strings to make the first paginated URL.
+url_stem <- "https://books.toscrape.com/catalogue/page-"
+# str_c() appends the page number and file extension to the URL stem.
+page_1_url <- str_c(url_stem, "1.html")
+
+# Sys.Date() records the date immediately before this inspection request.
+book_page_accessed_on <- Sys.Date()
+# read_html() downloads and parses the first page's static HTML.
+book_page <- read_html(page_1_url)
+# html_elements() selects every matching book-card element.
+# length() counts how many selected elements were found.
+book_page |>
+  html_elements("article.product_pod") |>
+  length()
+```
+
+Construct a small set of page URLs. Test with three pages first; do not
+expand a collection until you have inspected both the site's rules and
+the results from this small sample.
+
+```{r}
+# map_chr() applies a function to each page number and returns character URLs.
+# function(page) defines the one-argument function used by map_chr().
+# str_c() combines the URL stem, number, and extension for each page.
+urls <- map_chr(1:3, function(page) str_c(url_stem, page, ".html"))
+
+# Printing the character vector displays the URLs that will be requested.
+urls
+```
+
+Extract one book card at a time. `html_attr("title")` preserves each
+book's full title, while `readr::parse_number()` converts the displayed
+price to a numeric value.
+
+```{r}
+# function(url) defines a reusable function that processes one page URL.
+process_book_page <- function(url) {
+  # Sys.sleep() pauses for one second between requests.
+  Sys.sleep(1)
+  # Sys.Date() records the calendar date immediately before this request.
+  accessed_on <- Sys.Date()
+  # read_html() downloads and parses one page's static HTML.
+  book_page <- read_html(url)
+
+  # html_elements() selects all repeated book cards on this page.
+  # map_dfr() applies a function to each card and row-binds the tibbles.
+  book_page |>
+    html_elements("article.product_pod") |>
+    map_dfr(function(book) {
+      # tibble() creates one one-row table for the current book card.
+      tibble(
+        # html_element() selects the title link; html_attr() reads its title attribute.
+        title = book |>
+          html_element("h3 a") |>
+          html_attr("title"),
+        # html_text2() extracts displayed price text; parse_number() makes it numeric.
+        price_gbp = book |>
+          html_element(".price_color") |>
+          html_text2() |>
+          readr::parse_number(),
+        # html_text2() extracts availability; str_squish() removes extra whitespace.
+        availability = book |>
+          html_element(".availability") |>
+          html_text2() |>
+          str_squish(),
+        # Add the requested page URL and its access date to each book row.
+        source_url = url,
+        accessed_on = accessed_on
+      )
+    })
+}
+
+# map_dfr() runs the page function for all URLs and combines the results.
+book_data <- urls |>
+  map_dfr(process_book_page)
+
+# write_csv() exports all collected book rows to a CSV file.
+readr::write_csv(book_data, "books_to_scrape_pages_1_to_3.csv")
+
+# wrap_for_display() wraps long character values for readable document output.
+# It does not change the unwrapped data that was saved to the CSV file.
+wrap_for_display(book_data)
+```
+
+## Example 3: extracting movie information from repeated page elements
+
+This example uses rvest's static Star Wars practice page. Each `section`
+is one film, so it lets us extract related fields from one film at a
+time without bypassing IMDb's rules.
+
+```{r}
+# Assign the static practice-page URL to a descriptive object name.
+url_star_wars <- "https://rvest.tidyverse.org/articles/starwars.html"
+
+# Sys.Date() records the calendar date immediately before the web request.
+star_wars_accessed_on <- Sys.Date()
+# read_html() downloads and parses the page's static HTML.
+star_wars_page <- read_html(url_star_wars)
+# html_elements() selects every film section from the parsed page.
+films <- star_wars_page |>
+  html_elements("section")
+
+# length() counts the film sections found by the selector.
+length(films)
+```
+
+Extract each film's information from its own section. Keeping extraction
+section-by-section avoids relying on separate vectors having matching
+lengths or ordering.
+
+```{r}
+# function(film) defines a reusable function for one selected film section.
+process_film <- function(film) {
+  # html_elements() selects the section paragraphs; html_text2() extracts their text.
+  details <- film |>
+    html_elements("p") |>
+    html_text2()
+
+  
+  tibble(
+    # html_element() selects the heading; html_attr() extracts its data-id value.
+    # parse_number() converts the episode number from text to a number.
+    episode = film |>
+      html_element("h2") |>
+      html_attr("data-id") |>
+      readr::parse_number(),
+    # html_text2() extracts the title shown in the heading.
+    title = film |>
+      html_element("h2") |>
+      html_text2(),
+    # str_remove() removes the label before the displayed release date.
+    released = details[1] |>
+      str_remove("^Released:\\s*"),
+    # str_remove() removes the label before the displayed director name.
+    director = details[2] |>
+      str_remove("^Director:\\s*"),
+    # Add the page URL and the date on which this page was accessed.
+    source_url = url_star_wars,
+    accessed_on = star_wars_accessed_on
+  )
+}
+
+# map_dfr() processes every film section and combines the rows into one tibble.
+film_data <- films |>
+  map_dfr(process_film)
+
+# write_csv() exports the complete film table to a CSV file.
+readr::write_csv(film_data, "star_wars_films.csv")
+
+# wrap_for_display() wraps long character values for readable document output.
+# It does not change the unwrapped data that was saved to the CSV file.
+wrap_for_display(film_data)
+```
+
+The selectors are examples, not a stable interface. If a page layout
+changes, re-inspect the HTML and update the selectors. Prefer an
+official data source when one is available.
+
+## Troubleshooting
+
+- **`html_element("table")` returns an empty result:** check whether the
+  table is in the server response or generated later by JavaScript.
+- **Static HTML is incomplete:** consider `read_html_live()` only when
+  needed; it starts a browser and is slower.
+- **A selector returns the wrong elements:** inspect the page structure
+  and test the selector on a small sample.
+- **A page request fails:** check the URL, site availability, access
+  rules, and rate limits. Do not retry rapidly or attempt to bypass
+  restrictions.
+- **Pagination changes:** inspect the site's current navigation instead
+  of assuming the same page count.
+
+## References
+
+- [`rvest::read_html_live()`
+  documentation](https://rvest.tidyverse.org/reference/read_html_live.html)
+- [`robotstxt::paths_allowed()`
+  documentation](https://docs.ropensci.org/robotstxt/reference/paths_allowed.html)
+- [National Weather Service API and web-service
+  documentation](https://www.weather.gov/documentation/services-web-api)

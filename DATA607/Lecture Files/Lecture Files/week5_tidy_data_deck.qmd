@@ -1,0 +1,535 @@
+---
+title: "Week 5: Tidy Data with dplyr and tidyr"
+subtitle: "Transfoming wide to long building data pipelines"
+author: "DARWHIN GOMEZ"
+format:
+  revealjs:
+    theme: simple
+    slide-number: true
+    transition: fade
+    include-after-body: week5_codefold.html
+execute:
+  echo: true
+  warning: false
+  message: false
+---
+
+```{=html}
+<style>
+.reveal .slides section.table-slide table {
+  font-size: 0.66em;
+  width: 100%;
+}
+
+.reveal .slides section.closing-slide p {
+  font-size: 0.78em;
+}
+</style>
+```
+
+## Agenda
+
+```{r}
+#| label: setup
+#| include: false
+library(tidyverse)
+```
+
+-   Course announcements and deadlines
+-   R workflow basics and R scripts
+-   Tidy data: wide and long formats
+-   Core `dplyr` verbs for transforming rows and columns
+-   Core `tidyr` verbs for reshaping and cleaning structure
+
+## Data Science seminar
+
+The CUNY Data Science seminar scheduled for **October 1** is cancelled.
+
+## Due this week {.table-slide}
+
+| Day      | Item                               |
+|----------|------------------------------------|
+| Thursday | 5A Airline Delays: Approach        |
+| Sunday   | Discussion 5A: Untidy Dataset      |
+| Sunday   | Discussion/Quiz 5B: AI Nightmare   |
+| Sunday   | 5A Airline Delays: Code Base       |
+| Monday   | 5A Airline Delays: Video Explainer |
+
+## This week's assignment
+
+[Assignment: Tidying and Transforming Data](https://brightspace.cuny.edu/content/enforced/1404182-SPS01_DATA_607_1269_1_56662/Assignment%20Tidying%20and%20Transforming%20Data.pdf?ou=1404182)
+
+Read the assignment in Brightspace before you begin. Use its requirements to guide your approach and code base.
+
+## R data set: `airquality`
+
+`airquality` is included with R. It records daily New York air-quality measures. We will use a small wide-format sample with numeric measurements, a character month label, integer day values, and some missing values.
+
+```{r}
+#| label: prepare-airquality-wide-data
+#| output: false
+airquality_wide <- airquality |>
+  as_tibble() |>
+  dplyr::filter(Day <= 3) |>
+  dplyr::mutate(month = month.abb[Month]) |>
+  dplyr::select(month, day = Day, Ozone, Solar.R, Wind, Temp)
+```
+
+## Wide data: rendered output
+
+```{r}
+#| label: show-airquality-wide-data
+#| echo: false
+airquality_wide
+```
+
+## Wide and long data in SQL {.table-slide}
+
+| Shape | SQL connection |
+|----|----|
+| Wide | One row per day with separate `Ozone`, `Solar.R`, `Wind`, and `Temp` columns. This is convenient for a report, but repeated measurements require separate expressions in SQL. |
+| Long | One row per day and measurement: `month`, `day`, `measure`, and `value`. This table design supports straightforward `WHERE`, `GROUP BY`, and `JOIN` operations. |
+
+`tidyr::pivot_longer()` creates the long measurement-table shape. `tidyr::pivot_wider()` creates a report-style wide result. In PostgreSQL, a wide report can also be created with grouped conditional aggregates.
+
+## `dplyr` verbs
+
+Chapter 5 introduces the core `dplyr` verbs. They read like actions. The first argument is usually a data frame, and a pipe (`|>`) passes the result to the next action.
+
+## `dplyr::select()`
+
+`dplyr::select()` keeps the columns you name. Use it with a data frame or tibble and any column types: numeric, character, logical, date, or categorical.
+
+```{r}
+#| label: select-columns
+#| output: false
+selected_measurements <- airquality_wide |>
+  dplyr::select(month, day, Ozone, Temp)
+```
+
+## `dplyr::select()`: rendered output
+
+```{r}
+#| label: show-selected-columns
+#| echo: false
+selected_measurements
+```
+
+## `dplyr::rename()`
+
+`dplyr::rename()` changes a column name while keeping every column. Use it with any column type. Write `new_name = old_name`.
+
+```{r}
+#| label: rename-columns
+#| output: false
+renamed_measurements <- airquality_wide |>
+  dplyr::rename(temperature_f = Temp)
+```
+
+## `dplyr::rename()`: rendered output
+
+```{r}
+#| label: show-renamed-columns
+#| echo: false
+renamed_measurements
+```
+
+## `dplyr::filter()`
+
+`dplyr::filter()` keeps rows that meet a condition. Conditions create logical (`TRUE` or `FALSE`) results from numeric, character, date, or categorical columns.
+
+```{r}
+#| label: filter-rows
+#| output: false
+july_measurements <- airquality_wide |>
+  dplyr::filter(month == "Jul")
+```
+
+## `dplyr::filter()`: rendered output
+
+```{r}
+#| label: show-filtered-rows
+#| echo: false
+july_measurements
+```
+
+## `dplyr::arrange()`
+
+`dplyr::arrange()` sorts rows. It can sort numeric, character, date, and categorical columns. Use `desc()` when the largest values should appear first.
+
+```{r}
+#| label: arrange-rows
+#| output: false
+temperature_ranking <- airquality_wide |>
+  dplyr::arrange(dplyr::desc(Temp))
+```
+
+## `dplyr::arrange()`: rendered output
+
+```{r}
+#| label: show-arranged-rows
+#| echo: false
+temperature_ranking
+```
+
+## `dplyr::mutate()`
+
+`dplyr::mutate()` creates or changes columns. It commonly calculates with numeric values, recodes character or categorical values, and creates logical conditions.
+
+```{r}
+#| label: mutate-columns
+#| output: false
+measurements_with_index <- airquality_wide |>
+  dplyr::mutate(
+    temperature_wind_index = Temp - Wind
+  )
+```
+
+## `dplyr::mutate()`: rendered output
+
+```{r}
+#| label: show-mutated-columns
+#| echo: false
+measurements_with_index
+```
+
+## `dplyr::group_by()` and `dplyr::summarise()`
+
+`dplyr::group_by()` defines groups, usually from character, categorical, date, or integer columns. `dplyr::summarise()` reduces each group to one row, often using numeric columns.
+
+```{r}
+#| label: group-and-summarise
+#| output: false
+monthly_summary <- airquality_wide |>
+  dplyr::group_by(month) |>
+  dplyr::summarise(
+    days = dplyr::n(),
+    average_temp = mean(Temp),
+    .groups = "drop"
+  )
+```
+
+## `dplyr::group_by()` and `dplyr::summarise()`: rendered output
+
+```{r}
+#| label: show-group-summary
+#| echo: false
+monthly_summary
+```
+
+## `dplyr::count()`
+
+`dplyr::count()` is a compact way to group and count rows. It is most useful with character, categorical, date, or integer grouping columns.
+
+```{r}
+#| label: count-categories
+#| output: false
+days_by_month <- airquality_wide |>
+  dplyr::count(month)
+```
+
+## `dplyr::count()`: rendered output
+
+```{r}
+#| label: show-category-counts
+#| echo: false
+days_by_month
+```
+
+## `dplyr::distinct()`
+
+`dplyr::distinct()` keeps unique rows or unique combinations of selected columns. It works with columns of any type.
+
+```{r}
+#| label: find-distinct-months
+#| output: false
+observed_months <- airquality_wide |>
+  dplyr::distinct(month)
+```
+
+## `dplyr::distinct()`: rendered output
+
+```{r}
+#| label: show-distinct-months
+#| echo: false
+observed_months
+```
+
+## `dplyr::slice_max()`
+
+`dplyr::slice_max()` keeps rows with the highest values in an ordered column. It commonly ranks numeric, date, or ordered categorical values.
+
+```{r}
+#| label: select-largest-values
+#| output: false
+hottest_days <- airquality_wide |>
+  dplyr::slice_max(Temp, n = 2, with_ties = FALSE)
+```
+
+## `dplyr::slice_max()`: rendered output
+
+```{r}
+#| label: show-largest-values
+#| echo: false
+hottest_days
+```
+
+## A `dplyr` pipeline
+
+Pipes let you read a transformation from top to bottom: filter the rows, create a value, then keep the columns needed for the result.
+
+```{r}
+#| label: build-dplyr-pipeline
+#| output: false
+july_ozone_by_wind <- airquality_wide |>
+  dplyr::filter(month == "Jul", !is.na(Ozone)) |>
+  dplyr::mutate(ozone_per_wind = Ozone / Wind) |>
+  dplyr::select(month, day, Ozone, Wind, ozone_per_wind) |>
+  dplyr::arrange(dplyr::desc(ozone_per_wind))
+```
+
+## Pipeline: rendered output
+
+```{r}
+#| label: show-dplyr-pipeline
+#| echo: false
+july_ozone_by_wind
+```
+
+## `tidyr` verbs
+
+`tidyr` helps create tidy structure. The most common task is reshaping between wide and long formats.
+
+## `tidyr::pivot_longer()`
+
+`tidyr::pivot_longer()` reshapes repeated columns into a name column and a value column. Use it when repeated measurement columns have the same data type, usually numeric or character.
+
+```{r}
+#| label: pivot-data-longer
+#| output: false
+airquality_long <- airquality_wide |>
+  tidyr::pivot_longer(
+    cols = c(Ozone, Solar.R, Wind, Temp),
+    names_to = "measure",
+    values_to = "value"
+  )
+```
+
+## `tidyr::pivot_longer()`: rendered output
+
+```{r}
+#| label: show-long-data
+#| echo: false
+airquality_long
+```
+
+## Why long data helps
+
+Each row now represents one day-measure pair. The `measure` column can be used to group or plot all measurement types with the same code.
+
+```{r}
+#| label: summarise-long-data
+#| output: false
+average_by_measure <- airquality_long |>
+  dplyr::group_by(measure) |>
+  dplyr::summarise(average_value = mean(value, na.rm = TRUE), .groups = "drop")
+```
+
+## Long data: rendered summary
+
+```{r}
+#| label: show-long-data-summary
+#| echo: false
+average_by_measure
+```
+
+## `tidyr::pivot_wider()`
+
+`tidyr::pivot_wider()` changes values in a name column into separate columns. It works best when the values being widened share a data type.
+
+```{r}
+#| label: pivot-data-wider
+#| output: false
+airquality_wide_again <- airquality_long |>
+  dplyr::select(month, day, measure, value) |>
+  tidyr::pivot_wider(names_from = measure, values_from = value)
+```
+
+## `tidyr::pivot_wider()`: rendered output
+
+```{r}
+#| label: show-wide-data-again
+#| echo: false
+airquality_wide_again
+```
+
+## `tidyr::separate()`
+
+`tidyr::separate()` splits one character column into several columns. Use it with character values that contain a known separator.
+
+```{r}
+#| label: separate-month-day-column
+#| output: false
+month_day_separated <- airquality_wide |>
+  dplyr::transmute(month_day = paste(month, day, sep = "-"), Temp) |>
+
+
+  tidyr::separate(month_day, into = c("month", "day"), sep = "-", convert = TRUE)
+```
+
+## `tidyr::separate()`: rendered output
+
+```{r}
+#| label: show-separated-month-day
+#| echo: false
+month_day_separated
+```
+
+## `tidyr::unite()`
+
+`tidyr::unite()` combines several columns into one character column. Use it with character, numeric, date, or categorical values when a combined label is needed.
+
+```{r}
+#| label: unite-columns
+#| output: false
+month_day_key <- airquality_wide |>
+  tidyr::unite("month_day", month, day, sep = "-") |>
+  dplyr::select(month_day, Temp, Wind)
+```
+
+## `tidyr::unite()`: rendered output
+
+```{r}
+#| label: show-united-columns
+#| echo: false
+month_day_key
+```
+
+## `tidyr::separate_rows()`
+
+`tidyr::separate_rows()` creates one row for each value stored in a delimited character cell. Use it when one cell contains multiple values that should become separate observations.
+
+\|\>
+
+```{r}
+#| label: separate-weather-tag-rows
+#| output: false
+weather_tags <- airquality_wide |>
+  dplyr::mutate(
+    weather_tags = dplyr::if_else(Temp >= 80, "warm|summer", "cool|spring")
+  ) 
+
+  dplyr::select(month, day, weather_tags) |>
+  tidyr::separate_rows(weather_tags, sep = "\\|")
+```
+
+## `tidyr::separate_rows()`: rendered output
+
+```{r}
+#| label: show-separated-weather-tag-rows
+#| echo: false
+weather_tags
+```
+
+## `tidyr::drop_na()`
+
+`tidyr::drop_na()` removes rows with missing values. Use it with any column type, but only when removing incomplete rows makes sense for the question.
+
+```{r}
+#| label: drop-missing-ozone-values
+#| output: false
+complete_ozone <- airquality_wide |>
+  tidyr::drop_na(Ozone) |>
+  dplyr::select(month, day, Ozone)
+```
+
+## `tidyr::drop_na()`: rendered output
+
+```{r}
+#| label: show-complete-ozone-values
+#| echo: false
+complete_ozone
+```
+
+## `tidyr::replace_na()`
+
+`tidyr::replace_na()` replaces missing values with a value you choose. It works with numeric, character, logical, and categorical columns. The replacement needs a clear reason because it changes the data.
+
+```{r}
+#| label: replace-missing-ozone-values
+#| output: false
+ozone_with_median <- airquality_wide |>
+  dplyr::mutate(Ozone = tidyr::replace_na(Ozone, median(Ozone, na.rm = TRUE))) |>
+  dplyr::select(month, day, Ozone)
+```
+
+## `tidyr::replace_na()`: rendered output
+
+```{r}
+#| label: show-replaced-ozone-values
+#| echo: false
+ozone_with_median
+```
+
+## `tidyr::fill()`
+
+`tidyr::fill()` carries a value into missing cells above or below it. Use it with character, categorical, date, or numeric labels in records that have a meaningful row order.
+
+```{r}
+#| label: fill-missing-group-labels
+#| output: false
+month_labels_filled <- airquality_wide |>
+  dplyr::mutate(
+    month_label = dplyr::if_else(!duplicated(month), month, NA_character_)
+  )
+head(month_labels_filled)
+ 
+
+```
+
+## `tidyr::fill()`: rendered output
+
+```{r}
+#| label: show-filled-group-labels
+#| echo: false
+#| 
+month_labels_filled <- month_labels_filled |>
+  tidyr::fill(month_label) |>
+  dplyr::select(month_label, day, Temp)|>
+  print(10)
+
+```
+
+## Core `dplyr` verbs
+
+| Verb | Main job |
+|----|----|
+| `dplyr::select()` and `dplyr::rename()` | Choose and name columns of any type |
+| `dplyr::filter()`, `dplyr::arrange()`, and `dplyr::slice_max()` | Keep and order rows using logical, numeric, date, or character values |
+| `dplyr::mutate()` | Create or change numeric, character, logical, or categorical columns |
+| `dplyr::group_by()` and `dplyr::summarise()` | Group labels and calculate numeric summaries |
+| `dplyr::count()` and `dplyr::distinct()` | Inspect categorical values and unique combinations |
+
+## Core `tidyr` verbs {.table-slide}
+
+| Verb | Main job |
+|----|----|
+| `tidyr::pivot_longer()` | Convert repeated columns with a shared type into name and value columns |
+| `tidyr::pivot_wider()` | Convert values with a shared type into separate columns |
+| `tidyr::separate()` and `tidyr::unite()` | Split or combine character columns and identifiers |
+| `tidyr::separate_rows()` | Split one delimited character cell into multiple rows |
+| `tidyr::drop_na()`, `tidyr::replace_na()`, and `tidyr::fill()` | Handle `NA` values in any column type with an explicit choice |
+
+## Practice
+
+Do this for yourself.\
+Using `airquality_wide`:
+
+1.  Keep only rows from `Jul`.
+2.  Create a numeric temperature-and-wind index.
+3.  Turn the `Ozone`, `Solar.R`, `Wind`, and `Temp` columns into long data.
+4.  Find the average value for each measurement.
+
+## Closing idea {.closing-slide}
+
+Tidy data makes transformations easier to read, check, and reuse. Choose a `dplyr` verb when you need to work with rows or columns, and a `tidyr` verb when you need to change the data's shape.

@@ -1,0 +1,329 @@
+---
+title: "DATA 607: Sports APIs with httr2"
+author: "Darwhin Gomez"
+format:
+  revealjs:
+    theme: simple
+    slide-number: true
+    transition: fade
+execute:
+  echo: true
+  warning: false
+  message: false
+---
+
+```{=html}
+<style>
+.reveal .slides section.code-slide pre code { font-size: 0.72em; }
+.reveal .slides section.table-slide table { font-size: 0.68em; width: 100%; }
+</style>
+```
+
+```{r}
+#| label: setup
+#| include: false
+library(dplyr)
+library(tibble)
+library(httr2)
+library(DBI)
+library(RSQLite)
+```
+
+## Sports APIs with httr2
+
+Week 9: Web APIs
+
+Make a request, inspect its response, extract JSON, and save a reproducible snapshot in SQLite.
+
+## Due this week...
+
+## 
+
+|          |                                 |
+|----------|---------------------------------|
+| Day      | Task                            |
+| Thursday | Week 9 assignment approach due  |
+| Sunday   | Week 9 assignment code base due |
+| Sunday   | Tidyverse CREATE recipe due     |
+
+## Common API types {.table-slide}
+
+| Type | How it works | Typical use |
+|----|----|----|
+| REST / HTTP API | Request a URL; receive data, often JSON | Sports schedules, weather, Census data |
+| GraphQL API | Ask for exactly the fields you need | Apps with connected or nested data |
+| Streaming API | Keeps sending new records as events happen | Live scores, sensor readings, social posts |
+| Webhook | The service sends data to your app after an event | Payment confirmation, form submission |
+
+Today we use a **REST / HTTP API**: R sends a request to a URL and receives JSON match data.
+
+## Why use `httr2`?
+
+`httr2` is an R package for working with HTTP APIs.
+
+-   It builds a readable request from a URL, headers, and query parameters.
+-   It lets us preview the request before sending it.
+-   It performs the request, reports HTTP errors, and reads JSON into R.
+-   It makes our work easier to explain, rerun, and troubleshoot.
+
+In this deck, `httr2` gets the API response; `dplyr` turns the returned matches into a simple table.
+
+## Learning goals
+
+-   explain what an API request and response do
+-   create and perform a `httr2` request
+-   inspect a nested response before extracting fields
+-   store a timestamped snapshot in SQLite
+-   troubleshoot common request failures
+
+## What is an API?
+
+An application programming interface, or API, gives software a documented way to request data or services.
+
+For data work, an API commonly returns JSON rather than a web page designed for people.
+
+``` {.text style=".smaller"}
+R script  ->  API request  ->  JSON response  ->  R object  ->  analysis table
+```
+
+## API vocabulary
+
+| Term        | Meaning                             | Example                   |
+|-------------|-------------------------------------|---------------------------|
+| URL         | Resource requested from the service | a league-fixture endpoint |
+| Request     | What R sends                        | `GET` plus headers        |
+| Response    | What the server returns             | status, headers, and JSON |
+| Status code | Numeric result of the request       | `200` means success       |
+| JSON body   | Returned sports data                | event, team, date, venue  |
+
+`httr2` lets us construct a request, inspect it, and then perform it.
+
+## Public APIs and documentation
+
+Before writing code, find the official documentation.
+
+-   Identify the endpoint that matches your question.
+-   Check required inputs and optional query parameters.
+-   Check authentication, attribution, and rate-limit rules.
+-   Inspect an example response if the documentation provides one.
+
+Our source: <https://www.thesportsdb.com/docs/api>
+
+## The question
+
+**What were the 10 most recent English Premier League matches returned by the API, and when was that data retrieved?**
+
+TheSportsDB provides a free JSON API for sports data. Its documented free V1 key is `123`, and free users have a 30-requests-per-minute limit.
+
+The endpoint uses English Premier League ID `4328`. We will request one season of match records, keep the 10 most recent records returned, and save that small table locally.
+
+## Packages and a documented URL {.code-slide}
+
+`httr2` constructs HTTP requests and returns response objects. `DBI` and `RSQLite` save a local snapshot.
+
+```{r}
+# Install packages once if they are missing.
+# install.packages(c("httr2", "dplyr", "tibble", "DBI", "RSQLite"))
+
+library(httr2)
+library(dplyr)
+library(tibble)
+library(DBI)
+library(RSQLite)
+
+# The endpoint returns match records for the 2026-2027 league season.
+api_url <- paste0(
+  "https://www.thesportsdb.com/api/v1/json/123/",
+  "eventsseason.php?id=4328&s=2026-2027"
+)
+
+# request() starts an HTTP request with the API URL.
+req <- request(api_url) |>
+  # req_headers() adds information the server expects from our client.
+  req_headers(
+    Accept = "application/json",
+    `User-Agent` = "DATA-607-classroom-example"
+  )
+
+req
+```
+
+## Inspect the request before sending it {.code-slide}
+
+`req_dry_run()` shows the URL, HTTP method, and headers without sending the request.
+
+```{r}
+# req_dry_run() previews the request without sending it.
+req_dry_run(req)
+```
+
+For private APIs, do not print requests that contain secrets in their URL or headers.
+
+## Perform the request {.code-slide}
+
+`req_perform()` sends the request and returns a response object.
+
+```{r}
+# req_perform() sends the request and keeps the server response.
+resp <- req |>
+  req_perform()
+
+# Confirm that the server accepted the request.
+resp_status(resp)
+resp_status_desc(resp)
+resp_content_type(resp)
+```
+
+`httr2` treats HTTP 400 and 500 status codes as errors by default.
+
+## Read the JSON body {.code-slide}
+
+```{r}
+# Parse the JSON response into an R list.
+sports_json <- resp |>
+  resp_body_json(simplifyVector = TRUE)
+
+# Inspect the top-level fields before extracting data.
+names(sports_json)
+```
+
+The repeated event records are in `sports_json$events`.
+
+## Create a simple table of the last 10 matches {.code-slide}
+
+```{r}
+# Keep the match details students need to read.
+last_10_matches <- sports_json$events |>
+  transmute(
+    date = as.Date(dateEvent),
+    home_team = strHomeTeam,
+    away_team = strAwayTeam,
+    home_score = as.integer(intHomeScore),
+    away_score = as.integer(intAwayScore)
+  ) |>
+  # Put the newest match first, then keep only 10 rows.
+  arrange(desc(date)) |>
+  slice_head(n = 10)
+
+last_10_matches
+```
+
+This is the complete analysis table: the 10 most recent matches returned by the API.
+
+## Add reproducibility metadata {.code-slide}
+
+An API can change between requests. Save the retrieval time and source URL with the values you used.
+
+```{r}
+# Use UTC so each timestamp has one unambiguous time zone.
+retrieved_at <- format(Sys.time(), tz = "UTC", usetz = TRUE)
+
+matches_snapshot <- last_10_matches |>
+  mutate(
+    retrieved_at = retrieved_at,
+    request_url = api_url,
+    .before = 1
+  )
+
+matches_snapshot
+```
+
+## Write the snapshot to SQLite {.code-slide}
+
+SQLite stores snapshots in one portable database file.
+
+```{r}
+# Connect to a local SQLite file in the Week 9 folder.
+con <- dbConnect(SQLite(), "week9_sports.sqlite")
+
+# Append this retrieval without deleting earlier snapshots.
+dbWriteTable(con, "last_10_matches", matches_snapshot, append = TRUE)
+
+# Always close the connection when finished.
+dbDisconnect(con)
+```
+
+The first call creates the `last_10_matches` table. Later calls add another timestamped snapshot.
+
+## Troubleshooting: 401 and 403
+
+| Status | Usual meaning | Next step |
+|----|----|----|
+| 401 Unauthorized | Missing, invalid, or expired credentials | Read authentication documentation and refresh the credential securely. |
+| 403 Forbidden | The server understood the request but denies access | Check permissions, terms, required headers, and endpoint restrictions. |
+
+Never place API keys directly in a deck, script committed to Git, or screenshot.
+
+## Troubleshooting: 404 and malformed URLs
+
+A 404 response often means the endpoint path is wrong or the resource does not exist.
+
+Check:
+
+-   spelling, capitalization, slashes, and commas in the URL
+-   whether IDs and query parameters have valid values
+-   whether the documentation changed the endpoint version
+
+For this example, use the documented league ID `4328` and endpoint rather than guessing an endpoint path.
+
+## Troubleshooting: 429, limits, and timeouts
+
+| Symptom | Likely cause | Safer response |
+|----|----|----|
+| 429 Too Many Requests | Request rate exceeds a limit | Pause, reduce requests, and follow the documented limit. |
+| Timeout | Slow network or service | Retry later with a small request. |
+| Temporary server error | Service problem | Check the service status and retry later. |
+
+For temporary failures, retry a limited number of times:
+
+``` r
+resp <- req |> req_retry(max_tries = 3) |> req_perform()
+```
+
+Cache data locally during development. Do not put requests in a tight loop.
+
+## Troubleshooting: nested or missing fields
+
+If `object$field` returns `NULL` or an extraction fails:
+
+```{r,eval=FALSE}
+
+# Ask R what is actually present before selecting a field.
+names(sports_json)
+names(sports_json$events)
+str(sports_json, max.level = 2)
+```
+
+Possible causes include a wrong endpoint, a changed response, optional fields, or a different JSON shape for an error response.
+
+## Query saved data instead of the API {.code-slide}
+
+```{r}
+# Reconnect and read saved rows from the local database.
+con <- dbConnect(SQLite(), "week9_sports.sqlite")
+
+saved_matches <- dbGetQuery(
+  con,
+  "SELECT retrieved_at, date, home_team, away_team, home_score, away_score
+   FROM last_10_matches
+   ORDER BY retrieved_at DESC, date DESC
+   LIMIT 10"
+)
+
+dbDisconnect(con)
+saved_matches
+```
+
+This query works offline after the snapshot has been saved.
+
+## Public APIs for data science and statistics {.table-slide}
+
+| API | Useful data | Access notes |
+|----|----|----|
+| [World Bank Indicators](https://datahelpdesk.worldbank.org/knowledgebase/articles/889392) | Development, health, education, economics | Nearly 16,000 time series; no API key |
+| [U.S. Census Data](https://www.census.gov/data/developers.html) | Population, housing, income, business | Hundreds of public datasets; free API key required |
+| [USGS Earthquake Catalog](https://earthquake.usgs.gov/fdsnws/event/1/) | Earthquakes by place, time, and magnitude | Query results in GeoJSON, CSV, or XML |
+| [Open-Meteo](https://open-meteo.com/) | Forecast, historical weather, and climate variables | No key for noncommercial use; attribution required |
+| [TheSportsDB](https://www.thesportsdb.com/docs/api) | Teams, leagues, fixtures, and sports events | Free V1 key `123`; free tier has limits |
+
+For reproducible work, save the request URL, retrieval time, and source documentation with every API snapshot.
