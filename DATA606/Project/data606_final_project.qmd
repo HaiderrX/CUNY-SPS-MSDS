@@ -1,0 +1,1584 @@
+---
+title: "World Cup Bias - Statistical Analysis"
+author: 
+  - name: "Muhammad Ali"
+    affiliation: "CUNY School of Professional Studies"
+date: today
+date-format: long
+# abstract: ""
+format:
+  html:
+    theme: lumen
+    # materia,lumen, cosmo, default
+    toc: true
+    toc-location: left
+    toc-depth: 200
+    toc-expand: true
+    code-fold: true
+    code-copy: true
+    smooth-scroll: true
+    code-summary: "Show code"
+    df-print: kable
+    include-in-header:
+      text: |
+        <style>
+        /* STADIUM PITCH LIGHT MODE VARIABLES */
+        :root {
+          --pitch-green: #15803d;
+          --pitch-green-hover: #14532d;
+          --pitch-accent: #16a34a;
+          --pitch-gold: #eab308;
+          --pitch-bg: #f8faf9;
+          --pitch-surface: #ffffff;
+          --pitch-header-bg: #14532d;
+          --pitch-header-text: #ffffff;
+          --pitch-border: #bbf7d0;
+          --pitch-text: #1e293b;
+          --pitch-heading: #0f391e;
+          --pitch-muted: #475569;
+          --pitch-row-hover: #f0fdf4;
+        }
+
+        /* PAGE BASE & TYPOGRAPHY */
+        body {
+          background-color: var(--pitch-bg) !important;
+          color: var(--pitch-text) !important;
+        }
+
+        /* Stadium Banner Header */
+        .quarto-title-banner {
+          background: linear-gradient(135deg, #0f391e 0%, #166534 100%) !important;
+          color: var(--pitch-header-text) !important;
+          border-bottom: 4px solid var(--pitch-gold);
+        }
+        .quarto-title-banner .title,
+        .quarto-title-banner .subtitle,
+        .quarto-title-banner .quarto-title-meta-heading,
+        .quarto-title-banner .quarto-title-meta-contents {
+          color: var(--pitch-header-text) !important;
+        }
+
+        /* Pitch Accents on Headings */
+        h1, h2, h3, h4, h5, h6 {
+          color: var(--pitch-heading) !important;
+          font-weight: 800;
+          text-transform: uppercase;
+          letter-spacing: 0.5px;
+        }
+
+        h1 {
+          border-bottom: 4px solid var(--pitch-green);
+          padding-bottom: 0.3em;
+        }
+
+        h2 {
+          border-left: 5px solid var(--pitch-accent);
+          padding-left: 12px;
+        }
+
+        /* Links */
+        a {
+          color: var(--pitch-green);
+        }
+        a:hover {
+          color: var(--pitch-green-hover);
+        }
+
+        /* Code Blocks & "Show code" Fold Button */
+        pre, code, div.sourceCode {
+          background-color: var(--pitch-surface) !important;
+          color: var(--pitch-text) !important;
+          border-color: var(--pitch-border) !important;
+        }
+
+        details > summary {
+          color: var(--pitch-green) !important;
+          font-weight: 600;
+        }
+
+        /* Left Table of Contents (TOC) */
+        .sidebar nav[role="doc-toc"] ul > li > a {
+          color: var(--pitch-muted) !important;
+        }
+        .sidebar nav[role="doc-toc"] ul > li > a.active,
+        .sidebar nav[role="doc-toc"] ul > li > a:hover {
+          color: var(--pitch-green-hover) !important;
+          border-left: 2px solid var(--pitch-accent) !important;
+          font-weight: 700;
+        }
+
+        /* SCROLLABLE KABLE TABLE STYLING */
+        .cell-output-display:has(table) {
+          max-height: 300px;
+          overflow-y: auto;
+          overflow-x: auto;
+          font-size: 1.0em;
+          border: 1px solid var(--pitch-border);
+          border-top: 3px solid var(--pitch-gold);
+          border-radius: 4px;
+          background-color: var(--pitch-surface);
+        }
+        .cell-output-display table {
+          margin-bottom: 0;
+          color: var(--pitch-text);
+          width: 100%;
+        }
+        .cell-output-display table th {
+          position: sticky;
+          top: 0;
+          background-color: var(--pitch-header-bg);
+          color: var(--pitch-header-text);
+          border-bottom: 2px solid var(--pitch-gold);
+          text-transform: uppercase;
+          font-size: 0.85em;
+          letter-spacing: 0.5px;
+          z-index: 1;
+        }
+        .cell-output-display table td {
+          background-color: var(--pitch-surface);
+          color: var(--pitch-text);
+          border-bottom: 1px solid var(--pitch-border);
+        }
+        .cell-output-display table tr:hover td {
+          background-color: var(--pitch-row-hover);
+        }
+        </style>
+execute:
+  eval: true
+  echo: true
+  warning: false
+  message: false
+editor: visual
+bibliography: references.bib
+#suppress-bibliography: true
+csl: https://www.zotero.org/styles/modern-language-association
+---
+
+## Abstract
+
+Ongoing debates surrounding FIFA World Cup officiating frequently question whether referees favor host nations or teams from their own confederation. These discussions intensified significantly during the 2026 World Cup compared to the 2022 World Cup, driven by claims of political interference, inconsistent rule enforcement, and perceived FIFA favoritism toward high-profile players such as Lionel Messi. This observational study evaluates statistical evidence of disciplinary bias across Men's World Cup matches from 1970 to 2022 by examining team-level card counts (`cards`) and red card/dismissal outcomes (`any_sent_off`) against host status (`host`) and referee-team confederation match `same_confed`. Across these match records, four statistical analyses were performed: one-way ANOVA with Tukey HSD post-hoc tests, Pearson's Chi-square tests of independence, multiple linear regression, and binomial logistic regression. Oceania Football Confederation (OFC) referee observations were excluded from ANOVA and Chi-square tests due to small group size, ($n=8$) yet remained in the regression models to maintain full match coverage. ANOVA and Tukey HSD tests show statistically significant differences in average cards across referee confederations, driven by higher averages for AFC compared to UEFA and CONCACAF. However, confederation explains less than 1% of card variation, providing weak support for broad bias claims. Similarly, Chi-square tests of independence show no statistically significant association between red card dismissals and either host status ($p = 0.267$) or referee-team confederation match ($p = 0.946$). Multiple linear regression modeling card counts by host status, confederation match, team confederation, and tournament era accounts for roughly 11% of card variation, though diagnostic checks reveal violations of linearity, residual normality, and constant variance. Binomial logistic regression further indicates that tournament era significantly affects dismissal odds, whereas host status, referee-team confederation match, and team confederation show no statistically significant effects. Collectively, aggregate 1970–2022 World Cup records do not support systematic host or same-confederation favoritism, pointing instead to era effects and unmeasured match factors. Although the dataset ends with the 2022 tournament and excludes 2026 matches, these historical patterns offer a useful baseline for evaluating ongoing claims of officiating bias.
+
+## Motivation
+
+Recall that the definition and the core theme of statistics is to hunt for the truth.
+
+The world of sports creates an atmosphere for people to display a collective passion, excitement, and cultural appreciation. However, beyond unity, what drives a lot of sports fans is the outcome of an event as it is left to chance and unpredictability throughout a match.
+
+Yet the same cannot be said for the 2022 and 2026 World Cups. Beneath the surface of entertainment, these tournaments were intertwined with bias, political intervention, and alleged match manipulation.
+
+:::::: {style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; font-size: 0.72em; margin-top: 15px;"}
+::: {style="background: rgba(100,100,100,0.1); padding: 12px; border-radius: 6px; border-left: 4px solid #3b82f6;"}
+**Example 1: Coach Quote**
+
+> “A penalty was ruled out, was not even checked by VAR. A second goal was remarkably disallowed. There has not even been a VAR check when we have all seen the image of the shirt being pulled back.”\
+> — *Hossam Hassan, Egypt Head Coach* [@aljazeera2026]
+:::
+
+::: {style="background: rgba(100,100,100,0.1); padding: 12px; border-radius: 6px; border-left: 4px solid #ef4444;"}
+**Example 2: Political Reaction**
+
+> "And that wasn't a foul. That wasn't even an infraction. ... it's very unfair. You can't do that. So, uh, yes, I asked for a review by FIFA, and I think the referee's call was horrible."\
+> — *President Donald Trump* [@guardian2026]
+:::
+
+::: {style="background: rgba(100,100,100,0.1); padding: 12px; border-radius: 6px; border-left: 4px solid #10b981;"}
+**Example 3: Debated Infraction** ![Controversial Play Example](https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcStcz3rTHlSxUrLINcJVykPX_QzxwZ7kxDvmSFhScsxgV89VJhORsvcUn95&s=10){width="100%"} *Lionel Messi's infamous handball during World Cup 2022's Argentina vs. Netherlands. as seen in the match footage* [@fifa2026] *1:04:05*
+:::
+::::::
+
+## Research Question
+
+Given controversies at recent World Cups, is there statistical evidence of unusual card patterns, such as hosts receiving fewer cards or same-confederation referees treating teams differently, in men’s World Cup matches from 1970 to 2022?
+
+## Data Preparation & Cleaning
+
+### Install Packages
+
+```{r install packages}
+# install.packages(c("tidyverse", "worldcup", "ggplot2", "maps", "patchwork"))
+# devtools::install_github("jfjelstul/worldcup") # uncomment if you need to install the up to date database
+```
+
+### Import Libraries
+
+```{r libraries to import}
+library(worldcup)
+library(tidyverse)
+library(ggplot2)
+library(maps)
+library(patchwork)
+```
+
+### Data Source:
+
+Using a open source API, we can extract data to build our dataset for the research question. [@jfjelstul2023]
+
+### Data Cleaning
+
+```{r data cleaning}
+data(package = "worldcup")$results[, "Item"]
+
+# Filtering for mens
+cases <- team_appearances |>
+  filter(str_detect(tournament_name, "Men's"),
+         match_date >= as.Date("1970-01-01"))
+
+# Card counts
+card_counts <- bookings |>
+  group_by(match_id, team_id) |>
+  summarise(cards = n(),
+            sent_off = sum(sending_off),
+            .groups = "drop")
+
+# Building our cases
+cases <- cases |>
+  left_join(card_counts, by = c("match_id", "team_id")) |>
+  mutate(across(c(cards, sent_off), ~ replace_na(.x, 0)))
+
+# Host Countries
+host_list <- host_countries |>
+  select(tournament_id, team_id) |>
+  mutate(host = 1)
+
+cases <- cases |>
+  left_join(host_list, by = c("tournament_id", "team_id"))
+
+cases <- cases |>
+  mutate(host = replace_na(host, 0))
+
+# Referees filter and matching
+ref_list <- referee_appearances |>
+  select(match_id, referee_id, ref_confed = confederation_code)
+
+cases <- cases |>
+  left_join(ref_list, by = "match_id")
+
+# Team filter and matching 
+team_list <- teams |>
+  select(team_id, team_confed = confederation_code)
+
+cases <- cases |>
+  left_join(team_list, by = "team_id")
+
+cases <- cases |>
+  mutate(same_confed = as.integer(team_confed == ref_confed))
+
+# Years List and filter (start when cards were implemented)
+cases <- cases |>
+  mutate(year = as.integer(str_sub(tournament_id, 4, 7)))
+
+cases <- cases |>
+  mutate(era = cut(year,
+                   breaks = c(1969, 1979, 1995, 2011, 2022),
+                   labels = c("1970s", "1982-94", "1998-2010", "2014-22")))
+
+# We want at least 1 card and at least 1 send off
+cases <- cases |>
+  mutate(any_card    = as.integer(cards > 0),
+         any_sent_off = as.integer(sent_off > 0))
+
+# Final Table
+final_table <- cases |>
+  select(tournament_id, tournament_name, year, era, match_id, match_date,
+         stage_name, group_stage, knockout_stage,
+         team_id, team_name, team_confed, opponent_name,
+         goals_for, goals_against, goal_differential, result,
+         host, ref_confed, same_confed,
+         cards, any_card, sent_off, any_sent_off)
+```
+
+#### Data Limitation
+
+-   This data does not provide data from the 2026 World Cup
+-   This data does not show intent, it can only show associations
+
+### Save as CSV
+
+```{r CSV Save}
+write.csv(final_table, "final_table.csv", row.names = FALSE)
+```
+
+### Data Dictionary
+
+| Columns | Definition |
+|:----------------------------------:|:----------------------------------:|
+| `tournament_id` | Code for World Cup and the year |
+| `tournament_name` | Full name of WC for that year |
+| `year` | Year Played |
+| `era` | A bucket of what year it was held in, like 1970s |
+| `match_id` | Code for match, two teams in the same match would share this identifier |
+| `match_date` | When the match took place |
+| `stage_name` | The round, if it was group stage, round of 16, quarter-finals, etc. |
+| `group_stage` | Binary, 1 if it was group stage, 0 if it wasn't |
+| `knockout_stage` | Binary, 1 if it was knockout stage, 0 if it wasn't |
+| `team_id` | Code for the team |
+| `team_name` | Team name like "Mexico", "Canada", "Argentina" |
+| `opponent_name` | Opposing name like "Soviet Union", "Uruguay", "Argentina" |
+| `goals_for` | Goals that the team scored |
+| `goals_against` | Goal that the opposing team scored |
+| `goal_differential` | Difference between the goals for and against |
+| `result` | Win, Lose, or Drew for the team |
+| `host` | Binary, if current team on the row was the host nation for the tournament |
+| `team_confed` | Team continental confederation (Asia, Europe, South America, etc.) |
+| `ref_confed` | Referee continental confederation (Asia, Europe, South America, etc.) |
+| `same_confed` | Binary, 1 if the referee and the team confederation matches, else 0 |
+| `cards` | How many cards the team has received in the match (yellow and red) |
+| `any_card` | Binary, 1 if the team got at least 1 card, else 0 |
+| `any_sent_off` | Binary, 1 if the team had at least one player sent off the pitch, else 0 |
+
+: Metadata Meaning
+
+#### Column Sub-Dictionaries
+
+| Confederation Code | Full Name | Continent / Region |
+|:----------------------:|:----------------------:|:----------------------:|
+| AFC | Asian Football Confederation | Asia and Australia |
+| CAF | Confédération Africaine de Football | Africa |
+| CONCACAF | Confederation of North, Central America and Caribbean Association Football | North America, Central America, and the Caribbean |
+| CONMEBOL | Confederación Sudamericana de Fútbol | South America |
+| OFC | Oceania Football Confederation | Oceania (excluding Australia) |
+| UEFA | Union des associations européennes de football | Europe |
+
+: FIFA Confederations
+
+### Inspecting Data
+
+```{r reading in data}
+#| include: false
+
+final_table <- read_csv("https://raw.githubusercontent.com/HaiderrX/CUNY-SPS-MSDS/refs/heads/main/DATA606/Project/final_table.csv") |>
+  mutate(era = factor(era, levels = c("1970s", "1982-94", "1998-2010", "2014-22")),
+         match_date = as.Date(match_date))
+```
+
+```{r data inspect}
+#| echo: false
+head(final_table, 3)
+glimpse(final_table)
+```
+
+## Summary Statistics
+
+### Descriptive Summary Statistics
+
+#### Card Summary
+
+```{r card summary}
+#| echo: false
+
+final_table |>
+  summarise(
+    n = n(),
+    mean = mean(cards),
+    median = median(cards),
+    sd = sd(cards),
+    min = min(cards),
+    max = max(cards)
+  ) 
+```
+
+For all of the matches in this dataset, on average, there are 2 cards per match, with the least being 0 given and a maximum of 8 cards given.
+
+#### Player Sent Off Proportion
+
+```{r Player Sent Off Proportion}
+#| echo: false
+
+final_table |>
+  count(any_sent_off) |>
+  mutate(prop = n /sum(n))
+```
+
+As this is an overall view of the dataset distribution, only about 9.3% of players have been sent off the pitch, which makes sense as in an actual game people would only be sent off if they violated the rules.
+
+### Comparing Variables Summary
+
+#### Host Comparison
+
+```{r host comparison}
+#| echo: false
+
+final_table |>
+  group_by(host) |>
+  summarise(
+    n = n(), 
+    mean_cards = mean(cards),
+    sd_cards = sd(cards),
+    prop_sent_off = mean(any_sent_off)
+  )
+```
+
+Interestingly, in this table, we can see that if you are a host country, you get less cards and a slight less proportion of players being sent off which is an interesting statistic to discover than if you are not a host country.
+
+#### Same Confederation Comparison
+
+```{r same confed comparison}
+#| echo: false
+
+final_table |>
+  group_by(same_confed) |>
+  summarise(
+    n = n(), 
+    mean_cards = mean(cards),
+    sd_cards = sd(cards),
+    prop_sent_off = mean(any_sent_off)
+  )
+```
+
+If the referee is the same as the host country, the gap between the average card distributed a match and the proportion of players being sent off is slightly alarming! Around a 2% difference!
+
+#### Referee Confederation Comparison
+
+```{r Referee Confed Compare}
+#| echo: false
+
+final_table |>
+  group_by(ref_confed) |>
+  summarise(
+    n = n(), 
+    mean_cards = mean(cards),
+    sd_cards = sd(cards),
+    prop_sent_off = mean(any_sent_off)
+  ) %>%
+  arrange(desc(prop_sent_off))
+```
+
+In the referee confederation, we can see which continent the referee represents. In this dataset, we can see referees with codes CONCACAF and AFC have the highest percentages of sending people off. Interestingly even though the referees for both code have the same match count, they differ in the card distribution as AFC referees distribute more cards on average than CONCACAF.
+
+The rest of the referees have below 10% of sending players off the pitch, and there are less OFC referee representation within this dataset and CONMEBOL referees have mass representation which is not surprising as they are based in Europe.
+
+#### Era Comparison
+
+```{r Era Comparsion}
+#| echo: false
+
+final_table |>
+  group_by(era) |>
+  summarise(
+    n = n(), 
+    mean_cards = mean(cards),
+    prop_sent_off = mean(any_sent_off)
+  )
+```
+
+Within 1998-2010, there were more players sent off in this era than the other eras presented, following that is 1982-1984 where the proportion of players sent off is close to the 1998-2010 era than the 1970s era.
+
+Interestingly, the 1970s era and the 2014-2022 era there are less players sent off than the two aforementioned eras.
+
+## Visualizations
+
+### Cards per Host Match Box-Plot
+
+```{r boxplot 1 - cards per host}
+#| echo: false
+
+ggplot(final_table, aes(x = factor(host), y = cards, fill = factor(host))) +
+  geom_boxplot() +
+  scale_fill_manual(values = c("0" = "#CF3838", "1" = "#38CF54")) +
+  labs(
+    title = "Cards given Per Host Match",
+    x = "Host Team",
+    y = " Cards per team-Match",
+    fill = "Host Status"
+  ) +
+  theme_minimal()
+```
+
+We can see in this visual that there is something to question about the integrity of a referee's decision especially if the host match is playing. There are less cards given to a host team than a non-host.
+
+### Cards per Era Box-plot
+
+```{r boxplot 2 - cards per era}
+#| echo: false
+
+ggplot(final_table, aes(x = era, y = cards, fill = era)) +
+  geom_boxplot() +
+  labs(
+    title = "Cards given per Era",
+    x = "Era",
+    y = " Cards",
+    fill = "Era"
+  ) +
+  theme_minimal()
+```
+
+We can see the spread difference and noticeable outliers per era, 2014-2022 have the most outliers for cards given, yet 1998-2010 is tied with the 1970s era for outliers but they have the most cards distributed.
+
+### World Map of Countries That have Played in a World Cup
+
+```{r map plot}
+#| echo: false
+
+final_table_country_clean <- final_table %>%
+  mutate(country_clean = case_match(
+    team_name,
+    "United States"         ~ "USA",
+    "Republic of Ireland"   ~ "Ireland",
+    "Zaire"                 ~ "Democratic Republic of the Congo",
+    "West Germany"          ~ "Germany",
+    "East Germany"          ~ "Germany",
+
+    c("England", "Scotland", "Wales", "Northern Ireland") ~ "UK",
+
+    "Trinidad and Tobago"   ~ "Trinidad,Tobago",
+    "Czechoslovakia"        ~ "Czech Republic,Slovakia",
+    "Serbia and Montenegro" ~ "Serbia,Montenegro",
+    "Yugoslavia"            ~ "Serbia,Croatia,Slovenia,Bosnia and Herzegovina,North Macedonia,Montenegro",
+    "Soviet Union"          ~ "Russia,Ukraine,Belarus,Uzbekistan,Kazakhstan,Georgia,Azerbaijan,Lithuania,Moldova,Latvia,Kyrgyzstan,Tajikistan,Armenia,Turkmenistan,Estonia",
+
+    .default = team_name
+  )) %>%
+  separate_rows(country_clean, sep = ",")
+
+clean_map_regions <- unique(sub(":.*", "", map("world", plot = FALSE)$names))
+
+# final_table_country_clean$country_clean[!(final_table_country_clean$country_clean %in% clean_map_regions)]
+
+included_countries <- unique(final_table_country_clean$country_clean)
+
+# Building the map
+world_df <- map_data("world") %>%
+  filter(region != "Antarctica")
+
+world_df$is_present <- ifelse(world_df$region %in% included_countries, "Played", "Not Played")
+
+ggplot(world_df, aes(x = long, y = lat, group = group, fill = is_present)) +
+  geom_polygon(color = "white", linewidth = 0.2) +
+  scale_fill_manual(values = c("Played" = "seagreen", "Not Played" = "lightgray")) +
+  coord_fixed(1.3) +
+  labs(title = "Countries That Have Played in a World Cup") +
+  theme_void() +
+  theme(
+    legend.position = "bottom",
+    legend.title = element_blank()
+  )
+```
+
+### World Map of Countries that Hosted a World Cup
+
+```{r plot hosting world cup}
+#| echo: false
+
+host_countries <- final_table_country_clean %>%
+  filter(host == 1) %>% 
+  pull(country_clean) %>%
+  unique()
+
+# 3. Build and plot the map (removing Antarctica for a cleaner frame)
+world_df <- map_data("world") %>%
+  filter(region != "Antarctica") %>%
+  mutate(
+    status = ifelse(region %in% host_countries, "Host Nation", "Has Not Hosted")
+  )
+
+ggplot(world_df, aes(x = long, y = lat, group = group, fill = status)) +
+  geom_polygon(color = "white", linewidth = 0.2) +
+  scale_fill_manual(
+    values = c("Host Nation" = "skyblue4", "Has Not Hosted" = "lightgray")
+  ) +
+  coord_fixed(1.3) +
+  labs(title = "Countries That Have Hosted Tournament Matches") +
+  theme_void() +
+  theme(
+    legend.position = "bottom",
+    legend.title = element_blank(),
+  )
+
+```
+
+### Overall Referee Card Distributions
+
+```{r card distribution per team confed}
+#| echo: false
+
+full_avg_plot <- final_table %>%
+  group_by(knockout_stage, team_confed) %>%
+  summarise(
+    matches = n(),
+    avg_cards = round(mean(cards, na.rm = TRUE),2),
+    .groups = "drop" 
+  ) %>%
+  ggplot(aes(x = reorder(team_confed, -avg_cards), y = avg_cards)) +
+  geom_col(fill = "seagreen2") +
+  labs(
+    title = "Overall Referee Card Distribution per Stage",
+    x = "Team Confederation", 
+    y = "Average Cards") +
+  theme_minimal()
+
+group_vs_knockout <- final_table %>%
+  group_by(knockout_stage, team_confed) %>%
+  summarise(
+    matches = n(),
+    avg_cards = round(mean(cards, na.rm = TRUE),2),
+    .groups = "drop" 
+  ) %>%
+  ggplot(aes(x = reorder(team_confed, -avg_cards), y = avg_cards, fill = factor(knockout_stage))) +
+  geom_col(position = "dodge") +
+  scale_fill_manual(
+    values = c("0" = "lightblue", "1" = "indianred"),
+    labels = c("0" = "Group Stage", "1" = "Knockout Stage"),
+    name = "Stage"
+  ) +
+  labs(
+    title = "Overall Referee Card Distribution per Stage",
+    subtitle = "Separated by Group Stage and Knockout Stage",
+    x = "Team Confederation", 
+    y = "Average Cards", 
+    fill = "Condition") +
+  theme_minimal()
+
+full_avg_plot / group_vs_knockout
+```
+
+These two plots represent an overall team confederation card distribution followed by a plot distinguishing if it was in the group or knockout stage.
+
+Next we will investigate referee confederations vs team confederations.
+
+### Referee Confederation vs Team Confederation Heatmap
+
+```{r heatmap referee vs team}
+#| echo: false
+
+final_table %>%
+  group_by(ref_confed, team_confed) %>%
+  summarise(avg_cards = mean(cards), na.rm = TRUE, .groups = "drop") %>%
+  ggplot(aes(x = team_confed, y = ref_confed, fill = avg_cards)) +
+  geom_tile(color = "white") +
+  geom_text(aes(label = round(avg_cards, 2)), color = "white") +
+  scale_fill_viridis_c(option = "viridis", direction = -1) +
+  labs(
+    title = "Average Cards Issued by Referee and Team Confederation",
+    subtitle = "Each tile Represents Average Card Distribution",
+    x = "Team Confederation",
+    y = "Referee Confederation",
+    fill = "Average Cards"
+  ) +
+  theme_minimal()
+```
+
+With this heatmap we can see if there are any clear biases with average cards distributed from the referee when it comes to certain team confederation. The ones that stick out the most are UEFA with AFC, CAF, CONCACAF and also AFC, CAF and CONCACAF.
+
+OFC in the referee confederation has missing tiles, but it was shown previously that they had only governed 8 matches in this dataset.
+
+But if we look diagonally, bottom left to top right corner, we can see the referee confederations matching with the team confederations, what is interesting that the ones that have the lowest average is CONCACAF, is about 0.5 less than the other confederations which raises some questions about the referees from CONCACAF. The same can be said about AFC as well.
+
+But we want to make sure it is not a misleading 1 as there are cases in heatmaps where they tend to be 1 if the variables are the same.
+
+## Referee Investigation
+
+To see if there is a difference between team confederations, we will be splitting to group stages and knockout stages.
+
+### CONCACAF Referee Confederation
+
+```{r referee vs teams - CONCACAF}
+#| echo: false
+
+final_table %>%
+  filter(ref_confed == "CONCACAF") %>%
+  group_by(team_name, team_confed) %>%
+  summarise(
+    matches = n(),
+    avg_cards = round(mean(cards, na.rm = TRUE),2),
+    red_card_rate = round(mean(any_sent_off, na.rm = TRUE), 2),
+    .groups = "drop"
+  ) %>%
+  arrange(desc(avg_cards))
+```
+
+```{r knockout stage concacaf}
+#| echo: false
+
+full_avg_CONCACAF <- final_table %>%
+  filter(ref_confed == "CONCACAF") %>%
+  group_by(knockout_stage, team_confed) %>%
+  summarise(
+    matches = n(),
+    avg_cards = round(mean(cards, na.rm = TRUE),2),
+    .groups = "drop" 
+  ) %>%
+  ggplot(aes(x = reorder(team_confed, -avg_cards), y = avg_cards)) +
+  geom_col(fill = "seagreen2") +
+  labs(
+    title = "CONCACAF Referee Card Distribution per Stage",
+    x = "Confederation", 
+    y = "Average Cards") +
+  theme_minimal()
+```
+
+```{r dodge knockout stage concacaf}
+#| echo: false
+
+faceted_stage_concacaf <- final_table %>%
+  filter(ref_confed == "CONCACAF") %>%
+  group_by(knockout_stage, team_confed) %>%
+  summarise(
+    matches = n(),
+    avg_cards = round(mean(cards, na.rm = TRUE),2),
+    .groups = "drop" 
+  ) %>%
+  ggplot(aes(x = reorder(team_confed, -avg_cards), y = avg_cards, fill = factor(knockout_stage))) +
+  geom_col(position = "dodge") +
+  scale_fill_manual(
+    values = c("0" = "lightblue", "1" = "indianred"),
+    labels = c("0" = "Group Stage", "1" = "Knockout Stage"),
+    name = "Stage"
+  ) +
+  labs(
+    title = "CONCACAF Referee Card Distribution per Stage",
+    subtitle = "Separated by Group Stage and Knockout Stage",
+    x = "Confederation", 
+    y = "Average Cards", 
+    fill = "Condition") +
+  theme_minimal()
+```
+
+```{r CONCACAF Referee Full Plots}
+#| echo: false
+
+full_avg_CONCACAF / faceted_stage_concacaf
+```
+
+As we can see, the CONCACAF federation have less cards on average in the group stage, yet in both stages we can see the average being higher for CONMEBOL, CAF, and UEFA confederations.
+
+We will need to use statistical testing to see if there is any correlation between the host country and the referee confederations along with governing matches with the same team confederation.
+
+### CAF Referee Confederation
+
+```{r referee vs teams - CAF}
+#| echo: false
+
+final_table %>%
+  filter(ref_confed == "CAF") %>%
+  group_by(team_name, team_confed) %>%
+  summarise(
+    matches = n(),
+    avg_cards = round(mean(cards, na.rm = TRUE),2),
+    red_card_rate = round(mean(any_sent_off, na.rm = TRUE), 2),
+    .groups = "drop"
+  ) %>%
+  arrange(desc(avg_cards))
+```
+
+```{r knockout stage - caf}
+#| echo: false
+
+full_avg_caf <- final_table %>%
+  filter(ref_confed == "CAF") %>%
+  group_by(knockout_stage, team_confed) %>%
+  summarise(
+    matches = n(),
+    avg_cards = round(mean(cards, na.rm = TRUE),2),
+    .groups = "drop" 
+  ) %>%
+  ggplot(aes(x = reorder(team_confed, -avg_cards), y = avg_cards)) +
+  geom_col(fill = "seagreen2") +
+  labs(
+    title = "CAF Referee Card Distribution per Stage",
+    x = "Confederation", 
+    y = "Average Cards") +
+  theme_minimal()
+```
+
+```{r dodge plot - caf}
+#| echo: false
+
+faceted_stage_caf <- final_table %>%
+  filter(ref_confed == "CAF") %>%
+  group_by(knockout_stage, team_confed) %>%
+  summarise(
+    matches = n(),
+    avg_cards = round(mean(cards, na.rm = TRUE),2),
+    .groups = "drop" 
+  ) %>%
+  ggplot(aes(x = reorder(team_confed, -avg_cards), y = avg_cards, fill = factor(knockout_stage))) +
+  geom_col(position = "dodge") +
+  scale_fill_manual(
+    values = c("0" = "lightblue", "1" = "indianred"),
+    labels = c("0" = "Group Stage", "1" = "Knockout Stage"),
+    name = "Stage"
+  ) +
+  labs(
+    title = "CAF Referee Card Distribution per Stage",
+    subtitle = "Separated by Group Stage and Knockout Stage",
+    x = "Confederation", 
+    y = "Average Cards", 
+    fill = "Condition") +
+  theme_minimal()
+```
+
+```{r full plot - caf}
+#| echo: false
+
+full_avg_caf / faceted_stage_caf
+```
+
+For the CAF Referee Confederation, we can now see that the 1 we got from the heatmap was misleading as CAF referees have not governed a match where the team was from the same confederation. However the other column plot values line up with what we found in the heat map.
+
+### AFC Referee Confederation
+
+```{r referee vs teams - AFC}
+#| echo: false
+
+final_table %>%
+  filter(ref_confed == "AFC") %>%
+  group_by(team_name, team_confed) %>%
+  summarise(
+    matches = n(),
+    avg_cards = round(mean(cards, na.rm = TRUE),2),
+    red_card_rate = round(mean(any_sent_off, na.rm = TRUE), 2),
+    .groups = "drop"
+  ) %>%
+  arrange(desc(avg_cards))
+```
+
+```{r knockout stage - afc}
+#| echo: false
+
+full_avg_afc <- final_table %>%
+  filter(ref_confed == "AFC") %>%
+  group_by(knockout_stage, team_confed) %>%
+  summarise(
+    matches = n(),
+    avg_cards = round(mean(cards, na.rm = TRUE),2),
+    .groups = "drop" 
+  ) %>%
+  ggplot(aes(x = reorder(team_confed, -avg_cards), y = avg_cards)) +
+  geom_col(fill = "seagreen2") +
+  labs(
+    title = "AFC Referee Card Distribution per Stage",
+    x = "Confederation", 
+    y = "Average Cards") +
+  theme_minimal()
+```
+
+```{r dodge plot - afc}
+#| echo: false
+
+faceted_stage_afc <- final_table %>%
+  filter(ref_confed == "AFC") %>%
+  group_by(knockout_stage, team_confed) %>%
+  summarise(
+    matches = n(),
+    avg_cards = round(mean(cards, na.rm = TRUE),2),
+    .groups = "drop" 
+  ) %>%
+  ggplot(aes(x = reorder(team_confed, -avg_cards), y = avg_cards, fill = factor(knockout_stage))) +
+  geom_col(position = "dodge") +
+  scale_fill_manual(
+    values = c("0" = "lightblue", "1" = "indianred"),
+    labels = c("0" = "Group Stage", "1" = "Knockout Stage"),
+    name = "Stage"
+  ) +
+  labs(
+    title = "AFC Referee Card Distribution per Stage",
+    subtitle = "Separated by Group Stage and Knockout Stage",
+    x = "Confederation", 
+    y = "Average Cards", 
+    fill = "Condition") +
+  theme_minimal()
+```
+
+```{r full plot - afc}
+#| echo: false
+
+full_avg_afc / faceted_stage_afc
+```
+
+For the AFC referee confederation, there was not a misleading 1, however it was still worth to investigate as the referees have the highest average card issue to the CAF confederation. It is worth to mention that in this version of the plot, we see that AFC referees distribute more cards to CONCACAF team than the other teams, and the least given in both stages are their own.
+
+### UEFA Referee Confederation
+
+```{r referee vs teams - UEFA}
+#| echo: false
+
+final_table %>%
+  filter(ref_confed == "UEFA") %>%
+  group_by(team_name, team_confed) %>%
+  summarise(
+    matches = n(),
+    avg_cards = round(mean(cards, na.rm = TRUE),2),
+    red_card_rate = round(mean(any_sent_off, na.rm = TRUE), 2),
+    .groups = "drop"
+  ) %>%
+  arrange(desc(avg_cards))
+```
+
+```{r knockout stage - UEFA}
+#| echo: false
+
+full_avg_uefa <- final_table %>%
+  filter(ref_confed == "UEFA") %>%
+  group_by(knockout_stage, team_confed) %>%
+  summarise(
+    matches = n(),
+    avg_cards = round(mean(cards, na.rm = TRUE),2),
+    .groups = "drop" 
+  ) %>%
+  ggplot(aes(x = reorder(team_confed, -avg_cards), y = avg_cards)) +
+  geom_col(fill = "seagreen2") +
+  labs(
+    title = "UEFA Referee Card Distribution per Stage",
+    x = "Confederation", 
+    y = "Average Cards") +
+  theme_minimal()
+```
+
+```{r dodge plot - UEFA}
+#| echo: false
+
+faceted_stage_uefa <- final_table %>%
+  filter(ref_confed == "UEFA") %>%
+  group_by(knockout_stage, team_confed) %>%
+  summarise(
+    matches = n(),
+    avg_cards = round(mean(cards, na.rm = TRUE),2),
+    .groups = "drop" 
+  ) %>%
+  ggplot(aes(x = reorder(team_confed, -avg_cards), y = avg_cards, fill = factor(knockout_stage))) +
+  geom_col(position = "dodge") +
+  scale_fill_manual(
+    values = c("0" = "lightblue", "1" = "indianred"),
+    labels = c("0" = "Group Stage", "1" = "Knockout Stage"),
+    name = "Stage"
+  ) +
+  labs(
+    title = "UEFA Referee Card Distribution per Stage",
+    subtitle = "Separated by Group Stage and Knockout Stage",
+    x = "Confederation", 
+    y = "Average Cards", 
+    fill = "Condition") +
+  theme_minimal()
+```
+
+```{r full plot - UEFA}
+#| echo: false
+
+full_avg_uefa / faceted_stage_uefa
+```
+
+In regard to UEFA, it is important to note that UEFA referees have hosted the most matches out of the other referee confederations, but we will still check if there are any gaps or biases we can find.
+
+Comparing both the card distribution per stage separated and unseparated, we can see that the team confederations matches the plot unlike the other referee confederation plots we have or will see. There have been more card distributions in the knockout stage, which the most have been given to is the CONCACAF team confederation with an average of around 3 cards followed by CAF of between 2.8 cards distributed.
+
+In this case, we can see that there are more cards distributed to CONCACAF and CAF as their averages are almost close to each other's than the other team confederations.
+
+### CONMEBOL Referee Confederation
+
+```{r referee vs teams - CONMEBOL}
+#| echo: false
+
+final_table %>%
+  filter(ref_confed == "CONMEBOL") %>%
+  group_by(team_name, team_confed) %>%
+  summarise(
+    matches = n(),
+    avg_cards = round(mean(cards, na.rm = TRUE),2),
+    red_card_rate = round(mean(any_sent_off, na.rm = TRUE), 2),
+    .groups = "drop"
+  ) %>%
+  arrange(desc(avg_cards))
+```
+
+```{r knockout stage - CONMEBOL}
+#| echo: false
+
+full_avg_conmebol <- final_table %>%
+  filter(ref_confed == "CONMEBOL") %>%
+  group_by(knockout_stage, team_confed) %>%
+  summarise(
+    matches = n(),
+    avg_cards = round(mean(cards, na.rm = TRUE),2),
+    .groups = "drop" 
+  ) %>%
+  ggplot(aes(x = reorder(team_confed, -avg_cards), y = avg_cards)) +
+  geom_col(fill = "seagreen2") +
+  labs(
+    title = "CONMEBOL Referee Card Distribution per Stage",
+    x = "Confederation", 
+    y = "Average Cards") +
+  theme_minimal()
+```
+
+```{r dodge plot - CONMEBOL}
+#| echo: false
+
+faceted_stage_conmebol <- final_table %>%
+  filter(ref_confed == "AFC") %>%
+  group_by(knockout_stage, team_confed) %>%
+  summarise(
+    matches = n(),
+    avg_cards = round(mean(cards, na.rm = TRUE),2),
+    .groups = "drop" 
+  ) %>%
+  ggplot(aes(x = reorder(team_confed, -avg_cards), y = avg_cards, fill = factor(knockout_stage))) +
+  geom_col(position = "dodge") +
+  scale_fill_manual(
+    values = c("0" = "lightblue", "1" = "indianred"),
+    labels = c("0" = "Group Stage", "1" = "Knockout Stage"),
+    name = "Stage"
+  ) +
+  labs(
+    title = "CONMEBOL Referee Card Distribution per Stage",
+    subtitle = "Separated by Group Stage and Knockout Stage",
+    x = "Confederation", 
+    y = "Average Cards", 
+    fill = "Condition") +
+  theme_minimal()
+```
+
+```{r full plot - CONMEBOL}
+#| echo: false
+
+full_avg_conmebol / faceted_stage_conmebol
+```
+
+With the CONMEBOL referee card distributions, we can see that on average AFC team confederations get the most average cards per stage and the rest of the confederations are around 3 cards.
+
+Yet looking at the distribution per stage, we can see that CONCACAF have the highest average cards in the knockout stage compared the other confederations which the 2nd highest, CONMEBOL, descends from 2.5 to the lowest of around 1 average card distributed for the AFC team confederation in the knockout stages.
+
+### OFC Referee Confederation Investigation
+
+```{r referee vs teams - OFC}
+#| echo: false
+
+final_table %>%
+  filter(ref_confed == "OFC") %>%
+  group_by(team_name, team_confed) %>%
+  summarise(
+    matches = n(),
+    avg_cards = round(mean(cards, na.rm = TRUE),2),
+    red_card_rate = round(mean(any_sent_off, na.rm = TRUE), 2),
+    .groups = "drop"
+  ) %>%
+  arrange(desc(avg_cards))
+```
+
+```{r knockout stage - OFC}
+#| echo: false
+
+full_avg_ofc <- final_table %>%
+  filter(ref_confed == "OFC") %>%
+  group_by(knockout_stage, team_confed) %>%
+  summarise(
+    matches = n(),
+    avg_cards = round(mean(cards, na.rm = TRUE),2),
+    .groups = "drop" 
+  ) %>%
+  ggplot(aes(x = reorder(team_confed, -avg_cards), y = avg_cards)) +
+  geom_col(fill = "seagreen2") +
+  labs(
+    title = "OFC Referee Card Distribution per Stage",
+    x = "Confederation", 
+    y = "Average Cards") +
+  theme_minimal()
+```
+
+```{r dodge plot - OFC}
+#| echo: false
+
+faceted_stage_ofc <- final_table %>%
+  filter(ref_confed == "OFC") %>%
+  group_by(knockout_stage, team_confed) %>%
+  summarise(
+    matches = n(),
+    avg_cards = round(mean(cards, na.rm = TRUE),2),
+    .groups = "drop" 
+  ) %>%
+  ggplot(aes(x = reorder(team_confed, -avg_cards), y = avg_cards, fill = factor(knockout_stage))) +
+  geom_col(position = "dodge") +
+  scale_fill_manual(
+    values = c("0" = "lightblue", "1" = "indianred"),
+    labels = c("0" = "Group Stage", "1" = "Knockout Stage"),
+    name = "Stage"
+  ) +
+  labs(
+    title = "OFC Referee Card Distribution per Stage",
+    subtitle = "Separated by Group Stage and Knockout Stage",
+    x = "Confederation", 
+    y = "Average Cards", 
+    fill = "Condition") +
+  theme_minimal()
+```
+
+```{r full plot - ofc}
+#| echo: false
+
+full_avg_ofc / faceted_stage_ofc
+```
+
+With OFC, there are not that many referees that had governed matches during any of the world cups within this dataset. Recall there are only 8 matches that these referees were present, however within this plot and provided table, we can see that they had more card distributions for CAF team confederations on average however they had only governed matches for 2 other confederations. With that in mind, we can safely assume there is no bias presented compared to the other referee confederations.
+
+### Summarized Findings
+
+We uncovered that in knockout stages we have more cards being distributed than in the group stage for certain team confederations, but in another sense the more cards distributed for a team confederation will be in a knockout stage as uncovered in all of the plots per referee confederation.
+
+The most reoccurring team that had the most cards distributed were CONCACAF and CONMEBOL, yet overall it was still CONCACAF and CAF. It is clear that the CONCACAF team confederation have had the most cards given to them in most of these plots in the knockout stage.
+
+Additionally in knockout stages, we can see that the second highest is either CONMEBOL per filtered referee distributions, yet overall it is not, so it can be the case that there are specific referee confederations targeting other team confederations.
+
+## Eras Investigation
+
+We will investigate each eras and look into each year the world cup took place.
+
+Recall this box-plot:
+
+```{r recall boxplot}
+#| echo: false
+
+ggplot(final_table, aes(x = era, y = cards, fill = era)) +
+  geom_boxplot() +
+  labs(
+    title = "Cards given per Era",
+    x = "Era",
+    y = " Cards",
+    fill = "Era"
+  ) +
+  theme_minimal()
+```
+
+We can see that the era that stands out the most is the 1998-2010s as that era has the most activity going on compared to the other eras for their card distributions. What will happen is we will investigate all of the eras and see what was different about each, why are some eras different than others.
+
+### Era Time Series Plot
+
+```{r timeseries plot}
+#| echo: false
+
+discipline_ts <- final_table %>%
+  group_by(era, year, match_id) %>%
+  summarise(
+    match_cards    = sum(cards, na.rm = TRUE),
+    match_sent_off = sum(sent_off, na.rm = TRUE),
+    .groups = "drop"
+  ) %>%
+  group_by(era, year) %>%
+  summarise(
+    `Average Total Cards per Match` = mean(match_cards),
+    `Average Sent Offs per Match`   = mean(match_sent_off),
+    .groups = "drop"
+  ) %>%
+  arrange(year)
+
+era_bands <- discipline_ts %>%
+  group_by(era) %>%
+  summarise(
+    xmin = min(year) - 2,
+    xmax = max(year) + 2,
+    xmid = mean(range(year)),
+    .groups = "drop"
+  )
+
+discipline_long <- discipline_ts %>%
+  pivot_longer(
+    cols = c(`Average Total Cards per Match`, `Average Sent Offs per Match`),
+    names_to = "metric",
+    values_to = "value"
+  )
+
+ggplot() +
+  geom_rect(
+    data = era_bands,
+    aes(xmin = xmin, xmax = xmax, ymin = -Inf, ymax = Inf, fill = era),
+    alpha = 0.16
+  ) +
+  geom_text(
+    data = era_bands,
+    aes(x = xmid, y = Inf, label = era),
+    vjust = 1.5, fontface = "bold", size = 3.2
+  ) +
+  geom_line(data = discipline_long, aes(x = year, y = value, color = metric), linewidth = 1) +
+  geom_point(data = discipline_long, aes(x = year, y = value, color = metric), size = 2.8) +
+  facet_wrap(~ metric, ncol = 1, scales = "free_y") +
+  scale_x_continuous(breaks = discipline_ts$year) +
+  scale_color_manual(values = c("#d95f02", "#7570b3")) +
+  labs(
+    title = "Cards & Sent Offs Across Eras",
+    subtitle = "Match-level averages per tournament year",
+    x = "Tournament Year",
+    y = "Average per Match"
+  ) +
+  theme_minimal() +
+  theme(
+    axis.text.x = element_text(angle = 45, hjust = 1),
+    panel.grid.minor = element_blank(),
+    strip.text = element_text(size = 11),
+    legend.position = "none"
+  )
+
+```
+
+We can see the two plots showing average sent off players and average total cards per match, each era highlighted in different colors to pinpoint trends.
+
+At the start of the plot is 1970, which is the start of the card system, we can see a slight upward of a trend for both plots, but slight decline or total decline. We can see that in the 1982-1994 era, there is an upward trend of both average send offs and cards. That trend has been maintained and risen upwards for most of the 1998-2010 era, to then fall after the 2006 World Cup, which is the peak of both plots. Interestingly, in the current era there is a decline of average send offs per match, yet the average total cards is on trend to increasing again.
+
+### Stage Time Series
+
+```{r stage time series}
+#| echo: false
+
+stage_ts <- final_table %>%
+  mutate(
+    stage_type = ifelse(knockout_stage == 1, "Knockout Stage", "Group Stage")
+  ) %>%
+  group_by(era, year, stage_type, match_id) %>%
+  summarise(
+    match_cards    = sum(cards, na.rm = TRUE),
+    match_sent_off = sum(sent_off, na.rm = TRUE),
+    .groups = "drop"
+  ) %>%
+  group_by(era, year, stage_type) %>%
+  summarise(
+    `Average Total Cards per Match` = mean(match_cards),
+    `Average Sent Offs per Match`   = mean(match_sent_off),
+    .groups = "drop"
+  ) %>%
+  arrange(year)
+
+era_bands <- stage_ts %>%
+  group_by(era) %>%
+  summarise(
+    xmin = min(year) - 2,
+    xmax = max(year) + 2,
+    xmid = mean(range(year)),
+    .groups = "drop"
+  )
+
+stage_long <- stage_ts %>%
+  pivot_longer(
+    cols = c(`Average Total Cards per Match`, `Average Sent Offs per Match`),
+    names_to = "metric",
+    values_to = "value"
+  )
+
+ggplot() +
+  geom_rect(
+    data = era_bands,
+    aes(xmin = xmin, xmax = xmax, ymin = -Inf, ymax = Inf, fill = era),
+    alpha = 0.14,
+    show.legend = FALSE
+  ) +
+  geom_text(
+    data = era_bands,
+    aes(x = xmid, y = Inf, label = era),
+    vjust = 1.5, fontface = "bold", size = 3.2
+  ) +
+  geom_line(
+    data = stage_long,
+    aes(x = year, y = value, color = stage_type),
+    linewidth = 1
+  ) +
+  geom_point(
+    data = stage_long,
+    aes(x = year, y = value, color = stage_type),
+    size = 2.5
+  ) +
+  facet_wrap(~ metric, ncol = 1, scales = "free_y") +
+  scale_x_continuous(breaks = unique(stage_ts$year)) +
+  scale_color_manual(values = c("Group Stage" = "#1b9e77", "Knockout Stage" = "#d95f02")) +
+  labs(
+    title = "Group Stage vs. Knockout Stage Across Eras",
+    subtitle = "Match-level average cards and send-offs per tournament year",
+    x = "Tournament Year",
+    y = "Average per Match",
+    color = "Tournament Stage"
+  ) +
+  theme_minimal() +
+  theme(
+    axis.text.x = element_text(angle = 45, hjust = 1),
+    panel.grid.minor = element_blank(),
+    strip.text = element_text(face = "bold", size = 11),
+    legend.position = "top"
+  )
+
+```
+
+This time we are comparing both group and knockout stages per era to see specifically which stage causes spikes in the trend lines.
+
+We can see in the average total cards per match plot, the knockout stage trend line is higher for all of the years except for 2002. With the average player send off plot, we can see that it fluctuates with the knockout stage trend line having two major spikes.
+
+We can see in both plots that 2006 is the peak of the trend line and in 1998-2010 have the most average total cards, but specifically the knockout stage have more cards distributed than group stage, which ties in with the referee investigation plots that there were more average cards distributed in knockout matches than group matches. But this plot there is a question to be asked, what happened in 2006 that caused a massive spike?
+
+### 2006 Investigation
+
+```{r investigating 2006}
+#| echo: false
+
+final_table %>%
+  filter(year == 2006) %>%
+  mutate(stage_name = reorder(stage_name, match_date, FUN = min)) %>%
+  group_by(stage_name, match_id) %>%
+  summarise(
+    match_cards    = sum(cards, na.rm = TRUE),
+    match_sent_off = sum(sent_off, na.rm = TRUE),
+    .groups = "drop"
+  ) %>%
+  group_by(stage_name) %>%
+  summarise(
+    matches       = n(),
+    avg_cards     = mean(match_cards),
+    avg_sent_offs = mean(match_sent_off),
+    total_cards   = sum(match_cards),
+    total_reds    = sum(match_sent_off),
+    .groups = "drop"
+  )
+
+```
+
+```{r 2006 time series}
+#| echo: false
+
+all_stages_summary <- final_table %>%
+  filter(year == 2006) %>%
+  mutate(stage_name = reorder(stage_name, match_date, FUN = min)) %>%
+  group_by(stage_name, match_id) %>%
+  summarise(
+    match_cards    = sum(cards, na.rm = TRUE),
+    match_sent_off = sum(sent_off, na.rm = TRUE),
+    .groups = "drop"
+  ) %>%
+  group_by(stage_name) %>%
+  summarise(
+    matches                         = n(),
+    `Average Total Cards per Match` = mean(match_cards),
+    `Average Sent Offs per Match`   = mean(match_sent_off),
+    .groups = "drop"
+  )
+
+all_stages_long <- all_stages_summary %>%
+  pivot_longer(
+    cols = c(`Average Total Cards per Match`, `Average Sent Offs per Match`),
+    names_to = "metric",
+    values_to = "value"
+  )
+
+ggplot(all_stages_long, aes(x = stage_name, y = value, group = 1, color = metric)) +
+  geom_line(linewidth = 1) +
+  geom_point(size = 3.5) +
+  geom_text(aes(label = round(value, 2)), vjust = 1.5, size = 3.3, show.legend = FALSE) +
+  facet_wrap(~ metric, ncol = 1, scales = "free_y") +
+  scale_color_manual(values = c("#d95f02", "#7570b3")) +
+  scale_y_continuous(expand = expansion(mult = c(0.18, 0.12))) +
+  labs(
+    title = "2006 World Cup Stage Progression",
+    subtitle = "Chronological progression from opening group matches to the final",
+    x = "Tournament Stage",
+    y = "Average per Match"
+  ) +
+  theme_minimal() +
+  theme(
+    axis.text.x = element_text(angle = 25, hjust = 1),
+    strip.text = element_text(size = 11),
+    legend.position = "none"
+  )
+```
+
+We can see that the round of 16 is the part of the tournament where the most people were sent off as well as the most average cards distributed. Which explains the trend line as this year in the world cup there were more average cards distributed, almost 5 cards on average, except for the semi-finals, for each stage.
+
+### Summarized Findings
+
+The plots seem to be consistent with our referee confederation findings that the knockout stage has had more average cards per match. In the 1998-2010 era, it was shown from the time series plot that on average the card distributions were already high to begin with in 1998 and then at the end of the era ended at almost the same average it started with. In 2006, we saw the peak and uncovered that in the round of 16 was where the peak was found in the average total cards per match along with average sent offs per match.
+
+## Statistical Analysis
+
+The dependent variables are `cards` and `any_sent_off`, since these are the outcomes that is being focused on. The tables below show the role each variable plays and which test or model it belongs to.
+
+### Models Predicting Total `cards` {.smaller}
+
+|   Variable    |             Role             | Statistical Test / Model |
+|:-------------:|:----------------------------:|:------------------------:|
+|    `cards`    | Dependent Variable (Outcome) | Linear Regression, ANOVA |
+| `same_confed` |  Main Explanatory Variable   |    Linear Regression     |
+|    `host`     |  Main Explanatory Variable   |    Linear Regression     |
+| `ref_confed`  |       Grouping Factor        |          ANOVA           |
+| `team_confed` |       Control Variable       |    Linear Regression     |
+|     `era`     |       Control Variable       |    Linear Regression     |
+
+: Variables for Total Cards Model {#tbl-cards}
+
+I will use ANOVA and Linear Regression for predicting `cards` and `ref_confed` will not be part of the linear regression model but every other variable on this table will.
+
+### Models Predicting `any_sent_off` {.smaller}
+
+| Variable | Role | Statistical Test / Model |
+|:----------------------:|:----------------------:|:----------------------:|
+| `any_sent_off` | Dependent Variable (Outcome) | Logistic Regression, Chi-Square |
+| `same_confed` | Main Explanatory Variable | Logistic Regression, Chi-Square |
+| `host` | Main Explanatory Variable | Logistic Regression, Chi-Square |
+| `team_confed` | Control Variable | Logistic Regression |
+| `era` | Control Variable | Logistic Regression |
+
+: Variables for Sent Off Model {#tbl-sent-off}
+
+For predicting `any_sent_off` I will use logistic regression and a bit of chi-square test. While every variable in this table will be used for logistic regression, `team_confed` and `era` will not be used for the chi-square test.
+
+### ANOVA & Tukey Test
+
+#### One Way ANOVA Test
+
+**In this test, the OFC confederation will be excluded as there are only 8 matches that OFC referees have managed compared to the rest.**
+
+Null Hypothesis: ($H_0$): $\mu_{AFC} = \mu_{CAF} = \mu_{CONCACAF} = \mu_{CONMEBOL} = \mu_{UEFA}$
+
+There is no difference in the mean number of cards issued per match across the different referee confederations.
+
+Alternative Hypothesis ($H_1$): At least one pair of means are different from each other.
+
+After ANOVA, a TukeyHSD test will be conducted.
+
+```{r anova test}
+anova_test_data <- final_table %>%
+  filter(ref_confed != "OFC")
+
+anova_model <- aov(cards ~ ref_confed, data = anova_test_data)
+summary(anova_model)
+```
+
+We can reject the null hypothesis, as there is statistically significant evidence that not all referee confederations issue the same average number of cards per match.
+
+To further explain this, we can use the Tukey Test to see what the actual comparisons are.
+
+#### Tukey Test
+
+With the Tukey test, we will expand on the ANOVA results and see specifically what confederations are different.
+
+```{r tukey test}
+TukeyHSD(anova_model)
+```
+
+With these results, we can see that there were 2 significant pairs: UEFA-AFC and CONCACAF-AFC.
+
+What these two results tell us that UEFA averages around 0.37 fewer cards than AFC, and CONCACAF averages around 0.44 cards less than AFC.
+
+What this tells us is that there is strictness based on where the referee comes from, however the variation is less than 1% to make a broad claim.
+
+### Chi-Square of Independence Test
+
+**In this test, the OFC confederation will be excluded as there are only 8 matches that OFC referees have managed compared to the rest.**
+
+2 tests will be conducted with the chi-square of independence test:
+
+-   `any_sent_off` and `same_confed`
+
+-   `any_sent_off` and `host`
+
+#### Test 1: `any_sent_off` and `same_confed`
+
+Null Hypothesis: ($H_0$): The two categorical variables are independent of each other.
+
+Alternative Hypothesis ($H_1$): The two categorical variables are dependent of each other.
+
+```{r chi square test 1}
+table1 <- table(final_table$any_sent_off, final_table$same_confed)
+
+res1 <- chisq.test(table1)
+res1
+```
+
+#### Test 2: `any_sent_off` and `host`
+
+Null Hypothesis: ($H_0$): The two categorical variables are independent of each other.
+
+Alternative Hypothesis ($H_1$): The two categorical variables are dependent of each other.
+
+```{r chi square test 2}
+table2 <- table(final_table$any_sent_off, final_table$host)
+
+res2 <- chisq.test(table2)
+res2
+```
+
+We fail to reject the null hypothesis on both tests. Players who have been sent off have no stastically significant association with host status or sharing a confederation with the referee.
+
+### Linear Regression Modeling
+
+```{r linear regression}
+lin_reg_model <- lm(cards ~ same_confed + host + team_confed + era, data = final_table)
+summary(lin_reg_model)
+```
+
+We can see that there is an 11% variability explained with these variables. There are other factors that can contribute to why players can receive cards.
+
+Factors such as how players interact with opposing players on the pitch such as a physical confrontation or a player's behavior towards a referee.
+
+To see if this model is reliable, 3 tests will be conducted
+
+1.  [**Linearity Test:**]{.underline} If the residual points follow a straight line with no curves.
+2.  [**Nearly Normal Residuals:**]{.underline} If there is no skewness with the residuals in the histogram plot or qqplot.
+3.  [**Constant Variability:**]{.underline} The residuals stay roughly the same size on the x-coordinate line.
+
+#### Residual Plots
+
+```{r linearity test}
+#| echo: false
+
+ggplot(data = lin_reg_model, aes(x = .fitted, y = .resid)) +
+  geom_point() +
+  geom_hline(yintercept = 0, linetype = "dashed") +
+  xlab("Fitted values") +
+  ylab("Residuals")
+```
+
+[**Linearity Test:**]{.underline} Condition has been violated as the points are going in a diagonal line.
+
+[**Constant Variability:**]{.underline} There does not seem to be a consistent spread, this condition is violated.
+
+```{r nearly normal}
+#| echo: false
+
+ggplot(data = lin_reg_model, aes(x = .resid)) +
+  geom_histogram(bins = 25) +
+  xlab("Residuals")
+```
+
+```{r qqplot}
+#| echo: false
+
+ggplot(data = lin_reg_model, aes(sample = .resid)) +
+  stat_qq() +
+  stat_qq_line()
+```
+
+[**Nearly Normal Residuals:**]{.underline} This condition is also violated as there is right skew as shown by the qqplot and histogram.
+
+[**Conclusion:**]{.underline} A linear regression model does not fit.
+
+### Logistic Regression Modeling
+
+```{r logistic regression}
+log_model <- glm(any_sent_off ~ same_confed + host + team_confed + era, data = final_table, family = binomial)
+summary(log_model)
+```
+
+We can see the different eras rate for getting a red card fluctuates. However, the other factors are not statistically significant in whether or not someone will be sent off.
+
+## Results
+
+### Anova & Tukey Test
+
+With the ANOVA test, we found that there not all referee confederations issue the same average number of cards per match. Followed by the Tukey test, the test explains there is less than a 1% variation of card bias and small to support a claim of card bias.
+
+### Chi-Square Test of Independence
+
+With both chi-square tests, we fail to reject the null hypothesis in both cases. The variables are independent of each other which implies that `any_sent_off` shows no statistically significant association with `host` or `same_confed`.
+
+### Linear Regression Modeling
+
+Using model diagnostics, the linear regression model has violated all of the 3 conditions: linearity, nearly normal, and constant variability. The model explains an 11% variation in `cards`, which leaves 89% of the variation to other match factors.
+
+### Logistic Regression Modeling
+
+`era` shows statistically significant differences in the odds of `any_sent_off`, whereas other factors such as `host`, `team_confed`, and `same_confed` did not show any statistically significant effects.
+
+## Conclusion
+
+Across Men's World Cup matches from 1970 to 2022, evidence does not support claims of referee favoritism towards host nations or same-confederation teams. Average card counts differ slightly by referee confederation, with the AFC averaging more cards than UEFA and CONCACAF, but this accounts for less than 1% of total variation. Chi-square tests indicate no significant association between send-offs and host or confederation status. Logistic regression suggests that `era`, rather than `host` or confederation alignment, significantly affects send-off odds. Additionally, linear regression explains only 11% of disciplinary variation, indicating that most variation arises from unmeasured match contexts. Future research could benefit from incorporating match-level intensity and event data to differentiate between normal gameplay and potential officiating anomalies.
+
+## References
+
+-   Guardian News. *Trump Says He Asked Fifa to Review Balogun Red Card*. Video, YouTube, 2026, <https://www.youtube.com/watch?v=JpZwdIxBeG8>. Accessed 29 Oct. 2026.
+-   “Egypt Were ‘Cheated’ in World Cup Loss to Argentina, Coach Hassan Says.” *Al Jazeera*, 7 July 2026, <https://www.aljazeera.com/sports/2026/7/7/egypt-were-cheated-in-world-cup-loss-to-argentina-coach-hassan-says>. Accessed 29 Oct. 2026.
+-   FIFA. *FULL MATCH: Netherlands V Argentina \| 2022 FIFA World Cup*. Video, YouTube, 2026, <https://www.youtube.com/watch?v=QIpZ1pad73w>. Accessed 29 Oct. 2026.
+-   jfjelstul. “GitHub - Jfjelstul/Worldcup: A Comprehensive Database on the FIFA World Cup (Men’s and Women’s).” *GitHub*, 17 Jan. 2023, <https://github.com/jfjelstul/worldcup>. Accessed 29 Oct. 2026.
+
+::: {#refs style="display: none;"}
+:::

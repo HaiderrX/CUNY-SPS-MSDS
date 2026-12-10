@@ -1,0 +1,437 @@
+---
+title: "World Cup Bias - Statistical Analysis"
+author: 
+  - name: "Muhammad Ali"
+    affiliation: "CUNY School of Professional Studies"
+date: today
+date-format: long
+format: 
+  revealjs:
+    #smaller: true
+    incremental: false
+    slide-number: true
+    code-fold: false
+    code-copy: true
+    code-line-numbers: true
+    code-overflow: wrap
+    theme: simple
+    df-print: kable
+    include-in-header:
+      text: |
+        <style>
+        /* STADIUM PITCH VARIABLES */
+        :root {
+          --pitch-green: #15803d;
+          --pitch-green-hover: #14532d;
+          --pitch-accent: #16a34a;
+          --pitch-gold: #eab308;
+          --pitch-bg: #f8faf9;
+          --pitch-surface: #ffffff;
+          --pitch-header-bg: #0f391e;
+          --pitch-header-text: #ffffff;
+          --pitch-border: #bbf7d0;
+          --pitch-text: #1e293b;
+          --pitch-muted: #475569;
+          --pitch-row-hover: #f0fdf4;
+        }
+
+        /* Slide background and base text */
+        .reveal-viewport { background-color: var(--pitch-bg) !important; }
+        .reveal { color: var(--pitch-text); font-size: 34px; }
+
+        /* Left-aligned content with room for the banner */
+        .reveal .slides section.slide:not(.title-slide) {
+          text-align: left;
+          padding: 130px 70px 0 70px;
+          box-sizing: border-box;
+        }
+
+        /* Full-width pitch green banner title */
+        .reveal .slides section.slide:not(.title-slide) > h2 {
+          position: absolute;
+          top: 0;
+          left: 0;
+          width: 100%;
+          height: 95px;
+          margin: 0;
+          padding: 0 45px;
+          box-sizing: border-box;
+          display: flex;
+          align-items: center;
+          background: linear-gradient(135deg, var(--pitch-header-bg) 0%, #166534 100%);
+          border-bottom: 4px solid var(--pitch-gold);
+          color: var(--pitch-header-text);
+          font-weight: 600;
+          font-size: 2em;
+          text-transform: none;
+          letter-spacing: 0.5px;
+        }
+
+        /* Subheadings */
+        .reveal h3 {
+          color: var(--pitch-header-bg);
+        }
+
+        /* Bullets */
+        .reveal ul, .reveal ol { display: block; margin-left: 1em; }
+        .reveal ul li { margin-bottom: 0.25em; }
+        .reveal ul ul li { font-size: 0.95em; }
+
+        /* Title slide: dark stadium background, all text white */
+        .reveal .title-slide { text-align: center; }
+        section#title-slide,
+        .reveal .slides section#title-slide {
+          background-color: var(--pitch-header-bg) !important;
+        }
+        #title-slide,
+        #title-slide * {
+          color: var(--pitch-header-text) !important;
+        }
+        #title-slide .title {
+          font-weight: 800;
+          text-transform: uppercase;
+          border-bottom: 4px solid var(--pitch-gold);
+          display: inline-block;
+          padding-bottom: 8px;
+        }
+        #title-slide a {
+          color: var(--pitch-header-text) !important;
+          text-decoration: underline;
+        }
+
+        /* Links on content slides */
+        .reveal .slides section:not(#title-slide) a { color: var(--pitch-green); }
+        .reveal .slides section:not(#title-slide) a:hover { color: var(--pitch-green-hover); }
+
+        /* Slide Menu, Controls & Progress Bar */
+        .reveal .progress span {
+          background: var(--pitch-accent) !important;
+        }
+        .reveal .controls {
+          color: var(--pitch-green) !important;
+        }
+        .slide-menu-item.active {
+          border-left: 3px solid var(--pitch-accent) !important;
+          color: var(--pitch-green-hover) !important;
+          font-weight: 600;
+        }
+
+        /* Inline code & Code blocks */
+        .reveal code {
+          background-color: var(--pitch-surface);
+          color: var(--pitch-text);
+          border: 1px solid var(--pitch-border);
+          border-radius: 3px;
+          padding: 0 4px;
+        }
+        .reveal div.sourceCode {
+          background-color: var(--pitch-surface);
+          border: 1px solid var(--pitch-border);
+          border-left: 3px solid var(--pitch-accent);
+        }
+        .reveal .cell-output-stdout pre code {
+          max-height: none !important;
+          font-size: 0.55em;
+          line-height: 1.2;
+        }
+
+        /* Scrollable Sticky-Header Tables */
+        .reveal .cell-output-display:has(table),
+        .reveal table {
+          font-size: 0.85em;
+        }
+        .reveal .cell-output-display:has(table) {
+          max-height: 300px;
+          overflow-y: auto;
+          overflow-x: auto;
+          border: 1px solid var(--pitch-border);
+          border-top: 3px solid var(--pitch-gold);
+          border-radius: 4px;
+          background-color: var(--pitch-surface);
+        }
+        .reveal table {
+          margin-bottom: 0;
+          border-collapse: collapse;
+          width: 100%;
+        }
+        .reveal table th {
+          position: sticky;
+          top: 0;
+          background-color: var(--pitch-green-hover) !important;
+          color: var(--pitch-header-text) !important;
+          border-bottom: 2px solid var(--pitch-gold);
+          text-transform: uppercase;
+          font-size: 0.85em;
+          letter-spacing: 0.5px;
+          z-index: 1;
+        }
+        .reveal table td {
+          background-color: var(--pitch-surface);
+          color: var(--pitch-text);
+          border-bottom: 1px solid var(--pitch-border);
+        }
+        .reveal table tr:hover td {
+          background-color: var(--pitch-row-hover);
+        }
+
+        /* Play Button Overlay for Linked Video Thumbnails */
+        .reveal p:has(a > img) {
+          position: relative;
+          margin: 4px 0;
+        }
+        .reveal p:has(a > img)::after {
+          content: "▶";
+          position: absolute;
+          top: 50%;
+          left: 50%;
+          transform: translate(-50%, -50%);
+          width: 36px;
+          height: 36px;
+          background: rgba(0, 0, 0, 0.72);
+          border: 2px solid #ffffff;
+          border-radius: 50%;
+          color: #ffffff;
+          font-size: 14px;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          padding-left: 3px;
+          pointer-events: none;
+        }
+
+        /* Slide number, bottom right */
+        .reveal .slide-number {
+          background: transparent;
+          color: var(--pitch-muted);
+          font-size: 0.6em;
+          right: 30px;
+          bottom: 20px;
+        }
+        </style>
+execute:
+  echo: true
+  warning: false
+  message: false
+editor: visual
+bibliography: references.bib
+#suppress-bibliography: true
+csl: https://www.zotero.org/styles/modern-language-association
+---
+
+```{r libraries to import}
+#| include: false
+
+library(worldcup)
+library(tidyverse)
+library(ggplot2)
+library(maps)
+library(patchwork)
+```
+
+```{r reading in data}
+#| include: false
+
+final_table <- read_csv("https://raw.githubusercontent.com/HaiderrX/CUNY-SPS-MSDS/refs/heads/main/DATA606/Project/final_table.csv") |>
+  mutate(era = factor(era, levels = c("1970s", "1982-94", "1998-2010", "2014-22")),
+         match_date = as.Date(match_date))
+```
+
+## World Cup Tournaments
+
+:::::: {style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; font-size: 0.52em; margin-top: 8px; line-height: 1.25;"}
+::: {.smaller style="background: rgba(100,100,100,0.1); padding: 12px; border-radius: 6px; border-left: 4px solid #3b82f6;"}
+**Example 1: Coach Quote**
+
+> “A penalty was ruled out, was not even checked by VAR. A second goal was remarkably disallowed. There has not even been a VAR check when we have all seen the image of the shirt being pulled back.”
+>
+> — *Hossam Hassan, Egypt Head Coach* [@aljazeera2026]
+:::
+
+::: {style="background: rgba(100,100,100,0.1); padding: 12px; border-radius: 6px; border-left: 4px solid #ef4444;"}
+**Example 2: Political Reaction**
+
+> "And that wasn't a foul. That wasn't even an infraction. ... it's very unfair. You can't do that. So, uh, yes, I asked for a review by FIFA, and I think the referee's call was horrible."\
+> — *President Donald Trump* [@guardian2026]
+:::
+
+::: {style="background: rgba(100,100,100,0.1); padding: 12px; border-radius: 6px; border-left: 4px solid #10b981;"}
+**Example 3: Debated Infraction** ![Controversial Play Example](https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcStcz3rTHlSxUrLINcJVykPX_QzxwZ7kxDvmSFhScsxgV89VJhORsvcUn95&s=10){width="100%"} *Lionel Messi's infamous handball during World Cup 2022's Argentina vs. Netherlands. as seen in the match footage* [@fifa2026] *1:04:05*
+:::
+::::::
+
+## Research Question {.smaller}
+
+Given controversies at recent World Cups, is there statistical evidence of unusual card patterns, such as hosts receiving fewer cards or same-confederation referees treating teams differently, in men’s World Cup matches from 1970 to 2022?
+
+### Data Source {.smaller}
+
+-   Using a open source API, we can extract data to build our dataset for the research question. [@jfjelstul2023]
+
+### Data Limitation {.smaller}
+
+-   This data does not provide data from the 2026 World Cup
+-   This data does not show intent, it can only show associations
+
+## Card per Host Match
+
+```{r boxplot 1 - cards per host}
+#| echo: false
+
+ggplot(final_table, aes(x = factor(host), y = cards, fill = factor(host))) +
+  geom_boxplot() +
+  scale_fill_manual(values = c("0" = "#CF3838", "1" = "#38CF54")) +
+  labs(
+    title = "Cards given Per Host Match",
+    x = "Host Team",
+    y = " Cards per team-Match",
+    fill = "Host Status"
+  ) +
+  theme_minimal()
+```
+
+## Cards per Era
+
+```{r boxplot 2 - cards per era}
+#| echo: false
+
+ggplot(final_table, aes(x = era, y = cards, fill = era)) +
+  geom_boxplot() +
+  labs(
+    title = "Cards given per Era",
+    x = "Era",
+    y = " Cards",
+    fill = "Era"
+  ) +
+  theme_minimal()
+```
+
+## Overall Referee Card Distributions
+
+::::: {style="display: flex; flex-direction: row; align-items: flex-start; gap: 1rem;"}
+::: {style="flex: 0 0 60%;"}
+```{r card distribution per team confed}
+#| echo: false
+#| fig-width: 6.5
+#| fig-height: 6
+
+full_avg_plot <- final_table %>%
+  group_by(knockout_stage, team_confed) %>%
+  summarise(
+    matches = n(),
+    avg_cards = round(mean(cards, na.rm = TRUE),2),
+    .groups = "drop" 
+  ) %>%
+  ggplot(aes(x = reorder(team_confed, -avg_cards), y = avg_cards)) +
+  geom_col(fill = "seagreen2") +
+  labs(
+    title = "Overall Referee Card Distribution per Stage",
+    x = "Team Confederation", 
+    y = "Average Cards") +
+  theme_minimal()
+
+group_vs_knockout <- final_table %>%
+  group_by(knockout_stage, team_confed) %>%
+  summarise(
+    matches = n(),
+    avg_cards = round(mean(cards, na.rm = TRUE),2),
+    .groups = "drop" 
+  ) %>%
+  ggplot(aes(x = reorder(team_confed, -avg_cards), y = avg_cards, fill = factor(knockout_stage))) +
+  geom_col(position = "dodge") +
+  scale_fill_manual(
+    values = c("0" = "lightblue", "1" = "indianred"),
+    labels = c("0" = "Group Stage", "1" = "Knockout Stage"),
+    name = "Stage"
+  ) +
+  labs(
+    title = "Overall Referee Card Distribution per Stage",
+    subtitle = "Separated by Group Stage and Knockout Stage",
+    x = "Team Confederation", 
+    y = "Average Cards", 
+    fill = "Condition") +
+  theme_minimal()
+
+full_avg_plot / group_vs_knockout
+```
+:::
+
+::: {style="flex: 0 0 38%; font-size: 0.42em;"}
+| Code | Full Name | Continent / Region |
+|:--------------------------:|:---------------------|:---------------------|
+| AFC | Asian Football Confederation | Asia and Australia |
+| CAF | Confédération Africaine de Football | Africa |
+| CONCACAF | Confederation of North, Central America and Caribbean Association Football | North America, Central America, and the Caribbean |
+| CONMEBOL | Confederación Sudamericana de Fútbol | South America |
+| OFC | Oceania Football Confederation | Oceania (excluding Australia) |
+| UEFA | Union des associations européennes de football | Europe |
+
+: FIFA Confederations
+:::
+:::::
+
+## Linear Regression Model
+
+::: {style="font-size: 1.45em;"}
+```{r lin regression}
+#| echo: false
+
+lin_reg_model <- lm(cards ~ same_confed + host + team_confed + era, data = final_table)
+summary(lin_reg_model)
+```
+:::
+
+## Residual Analysis
+
+```{r linearity test}
+#| echo: false
+
+plot1 <- ggplot(data = lin_reg_model, aes(x = .fitted, y = .resid)) +
+  geom_point() +
+  geom_hline(yintercept = 0, linetype = "dashed") +
+  labs(
+  title = "Fitted vs Residuals",
+  x = "Fitted values",
+  y = "Residuals"
+  )
+
+plot2 <- ggplot(data = lin_reg_model, aes(x = .resid)) +
+  geom_histogram(bins = 25) +
+  labs(
+    title = "Histogram of Residuals",
+    x = "Residuals",
+    y = "Count"
+  )
+  
+plot3 <- ggplot(data = lin_reg_model, aes(sample = .resid)) +
+  stat_qq() +
+  stat_qq_line() +
+  labs(
+    title = "QQ-Plot of Residuals",
+    x = "Theoretical Quantiles",
+    y = "Sample Quantities"
+  )
+
+plot1 / (plot2 + plot3)
+```
+
+## Linear Regression Modeling Result
+
+Using model diagnostics, the linear regression model violated all 3 conditions: linearity, nearly normal residuals, and constant variability. Additionally, model explains only 11% variation in `cards`, which leaves 89% of the variation to other match factors.
+
+## Conclusion {.smaller}
+
+-   1970–2022 World Cup card totals show no clear evidence of systematic host or same-confederation favoritism (`host` and `same_confed` remain non-significant after controlling for `team_confed` and `era`).
+
+-   Linear regression explains only **~11%** of card variation (**~89%** unexplained) and violates linearity, residual normality, and homoscedasticity—reflecting discrete count behavior.
+
+-   Incorporate 2026 match data alongside match-level context (fouls, scoreline, tournament stage) using count-specific (Poisson/Negative Binomial) or mixed-effects models.
+
+## References {.smaller}
+
+-   Guardian News. *Trump Says He Asked Fifa to Review Balogun Red Card*. Video, YouTube, 2026, <https://www.youtube.com/watch?v=JpZwdIxBeG8>. Accessed 29 Oct. 2026.
+-   “Egypt Were ‘Cheated’ in World Cup Loss to Argentina, Coach Hassan Says.” *Al Jazeera*, 7 July 2026, <https://www.aljazeera.com/sports/2026/7/7/egypt-were-cheated-in-world-cup-loss-to-argentina-coach-hassan-says>. Accessed 29 Oct. 2026.
+-   FIFA. *FULL MATCH: Netherlands V Argentina \| 2022 FIFA World Cup*. Video, YouTube, 2026, <https://www.youtube.com/watch?v=QIpZ1pad73w>. Accessed 29 Oct. 2026.
+-   jfjelstul. “GitHub - Jfjelstul/Worldcup: A Comprehensive Database on the FIFA World Cup (Men’s and Women’s).” *GitHub*, 17 Jan. 2023, <https://github.com/jfjelstul/worldcup>. Accessed 29 Oct. 2026.
+
+::: {#refs style="display: none;"}
+:::
